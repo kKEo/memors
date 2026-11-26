@@ -1,0 +1,71 @@
+{{define "asklog.html"}}{{template "head" .}}{{with .Data}}
+{{if .Back}}<p class="links"><a href="/ask?server={{.Back}}">‹ Back to Ask</a></p>{{end}}
+<h1>Ask history</h1>
+<p class="lede">Every question asked with <b>Ask the Knowledge Base…</b>, its answer and what it cost. Kept on this Mac only, in <code>{{tilde .Path}}</code>.</p>
+{{- if .Cleared}}<div class="banner ok">The history was cleared.</div>{{end}}
+{{- if .Err}}<div class="banner err">The history could not be read: {{.Err}}</div>{{end}}
+{{- if .Confirm}}
+<form method="post" action="/ask/log/clear" class="banner warn confirm"><input type="hidden" name="server" value="{{.Back}}">
+<span>Clear the whole history, {{.Total}} question{{if ne .Total 1}}s{{end}}? This cannot be undone. Conversations that are open stay as they are.</span>
+<span class="buttons"><a class="button" href="/ask/log{{if .Back}}?server={{.Back}}{{end}}">Keep it</a><button>Clear history</button></span></form>
+{{- end}}
+
+{{- if .Total}}
+<form method="get" action="/ask/log" class="filter">
+{{- if .Back}}<input type="hidden" name="server" value="{{.Back}}">{{end}}
+<label>Knowledge base <select name="kb"><option value=""{{if not .KB}} selected{{end}}>All</option>{{range .KBs}}<option value="{{.}}"{{if eq . $.Data.KB}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<input type="text" name="q" value="{{.Q}}" placeholder="Words in the question or the answer" aria-label="Words in the question or the answer">
+<button>Show</button>
+{{- if .Narrowed}}<a href="/ask/log{{if .Back}}?server={{.Back}}{{end}}">Show all</a>{{end}}
+</form>
+
+<section class="group"><h2>Cost{{if .Narrowed}} of this selection{{end}}</h2>
+<table class="totals">
+<tr><th>Period</th><th class="n">Questions</th><th class="n">Tokens</th><th class="n">Cost</th></tr>
+{{- range .Periods}}
+<tr><td>{{.Label}}</td><td class="n">{{.Count}}</td><td class="n">{{if .Tokens}}{{.Tokens}}{{else}}—{{end}}</td><td class="n"><b>{{.Cost}}</b>{{if .Unpriced}} <span class="muted" title="Questions Claude Code reported no cost for">+{{.Unpriced}} unknown</span>{{end}}</td></tr>
+{{- end}}
+</table>
+<div class="row"><div class="hint">Cost is what Claude Code reports for each question, in US dollars. With Claude Code's own sign-in (a subscription) it is what the question would cost at API prices, not a charge. A question that was stopped or ran out of time reports none.</div></div>
+</section>
+
+<section class="group"><h2>{{if .Narrowed}}{{.Matches}} of {{.Total}} questions{{else}}{{.Total}} question{{if ne .Total 1}}s{{end}}{{end}}{{if gt .Pages 1}} · page {{.Page}} of {{.Pages}}{{end}}</h2>
+{{- range .Rows}}
+<details class="asked">
+<summary><span class="when">{{.When}}</span><span class="kb">{{.KB}}</span><span class="question">{{.Question}}</span>{{if .Outcome}}<span class="outcome">{{.Outcome}}</span>{{end}}<span class="took">{{.Took}}</span><span class="cost">{{.Cost}}</span></summary>
+<div class="body">
+<div class="q">{{.Question}}</div>
+{{- if .Steps}}
+<div class="work">
+{{- range .Steps}}
+<div class="step"><span>{{.Verb}}{{if .Detail}} {{if .Quoted}}<q class="what">{{.Detail}}</q>{{else}}<b class="what">{{.Detail}}</b>{{end}}{{end}}</span></div>
+{{- end}}
+<i class="end"></i></div>
+{{- end}}
+{{- if .HTML}}<div class="answer md">{{.HTML}}</div>{{end}}
+{{- if .Sources}}
+<div class="sources"><span class="label">Sources</span>
+{{- range .Sources}}
+<a href="{{.Href}}" title="{{.URI}} · open in the knowledge base window, while its server runs">{{.Label}}</a>
+{{- end}}
+</div>
+{{- end}}
+{{- if .Err}}<div class="note err"><b>No answer.</b> {{.Err}}</div>
+{{- else if eq .Outcome "Stopped"}}<div class="note">Stopped before the answer was finished.</div>{{end}}
+<dl class="facts">{{range .Facts}}<dt>{{.Label}}</dt><dd>{{.Value}}</dd>{{end}}</dl>
+</div>
+</details>
+{{- else}}
+<div class="row"><div class="hint">No question matches this selection.</div></div>
+{{- end}}
+</section>
+{{- if gt .Pages 1}}
+<div class="actions pager">{{if .Newer}}<a class="button" href="{{.Newer}}">‹ Newer</a>{{end}}{{if .Older}}<a class="button" href="{{.Older}}">Older ›</a>{{end}}</div>
+{{- end}}
+<form method="post" action="/ask/log/open" class="links"><input type="hidden" name="server" value="{{.Back}}">
+<button class="link">Open the history file</button><span class="sep">·</span><a href="/ask/log?clear=1{{if .Back}}&amp;server={{.Back}}{{end}}">Clear history…</a>
+</form>
+{{- else if not .Err}}
+<section class="group"><div class="row"><div class="hint">No questions yet. Choose <b>Ask the Knowledge Base…</b> in a running server's menu and ask one; it shows up here with what it cost.</div></div></section>
+{{- end}}
+{{end}}{{template "foot" .}}{{end}}

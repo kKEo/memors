@@ -179,6 +179,42 @@ nav.tabs label.expert::before {
 #tab-ask:not(:checked) ~ #panel-ask,
 #expert:not(:checked) ~ .panel .adv { display: none; }
 
+/* Ask history: totals, then one line per question that unfolds into the
+   question, the lookups and the answer. */
+form.filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 16px; }
+form.filter label { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+form.filter input[type=text] { flex: 1; min-width: 180px; }
+form.confirm { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+form.confirm .buttons { display: flex; gap: 8px; flex: none; }
+table.totals th.n, table.totals td.n { text-align: right; font-variant-numeric: tabular-nums; }
+table.totals th:last-child, table.totals td:last-child { padding-right: 16px; }
+details.asked { border-top: 1px solid var(--line); }
+section.group > h2 + details.asked { border-top: 0; }
+details.asked summary {
+  display: grid; grid-template-columns: 124px minmax(0, 90px) minmax(0, 1fr) auto 44px 64px; align-items: baseline; gap: 12px;
+  padding: 9px 16px; cursor: pointer; list-style: none;
+}
+details.asked summary::-webkit-details-marker { display: none; }
+details.asked summary:hover, details.asked[open] summary { background: var(--bg); }
+details.asked summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+details.asked .when, details.asked .took { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+details.asked .kb { font-weight: 500; }
+details.asked .took, details.asked .cost { text-align: right; }
+details.asked .cost { font-variant-numeric: tabular-nums; }
+details.asked .outcome { grid-column: 4; font-size: 11px; padding: 0 7px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); }
+details.asked .took { grid-column: 5; }
+details.asked .cost { grid-column: 6; }
+details.asked .body { padding: 14px 16px 16px; border-top: 1px solid var(--line); }
+details.asked .body .q {
+  width: fit-content; max-width: 85%; margin: 0 0 12px auto; padding: 8px 13px;
+  background: var(--accent-soft); border-radius: 15px 15px 4px 15px; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+details.asked dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 14px 0 0; padding: 10px 12px;
+  border-top: 1px solid var(--line); font-size: 12px; }
+details.asked dl.facts dt { color: var(--muted); }
+details.asked dl.facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.actions.pager { justify-content: center; margin: 0 0 6px; }
+
 /* Ask page: a conversation. Three rows: the header, the thread, and the
    question box. The thread scrolls and, being a reversed column, rests at
    its end: an answer that grows stays in view without any script. */
@@ -276,6 +312,12 @@ details.work .step:first-of-type { margin-top: 4px; }
   font: inherit; line-height: 1.45; resize: none; field-sizing: content;
 }
 .composer textarea:focus { outline: none; }
+.composer .model {
+  align-self: center; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px;
+  color: var(--muted); font-size: 12px; white-space: nowrap; text-decoration: none;
+}
+.composer .model b { color: var(--text); font-weight: 600; }
+.composer .model:hover { border-color: var(--accent); }
 .stopbar .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 12px; min-height: 56px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .under { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 7px; color: var(--muted); font-size: 12px; }
 .under .sep { color: var(--line); }

@@ -129,7 +129,8 @@ the settings pages never undo each other.
 | `memors_binary` | Path to memors-mcp. Default: next to the app, then `$PATH`, `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/go/bin` |
 | `claude_binary` | Path to Claude Code, for **Ask the Knowledge Base…**. Default: `$PATH`, then `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/.npm-global/bin`, `~/.bun/bin`, `~/.volta/bin` |
 | `ask.auth` | How Claude Code signs in for **Ask the Knowledge Base…**: left out (its own login, or whatever credentials MemoRS Tray's environment holds), `api_key`, `oauth_token`, `bedrock`, `vertex` or `foundry` |
-| `ask.model`, `ask.effort` | Claude Code's `--model` (an alias or a full model name) and `--effort` (`low`, `medium`, `high`, `xhigh`, `max`). Default: Claude Code's own |
+| `ask.model` | Claude Code's `--model`: an alias or a full model name. Default: `haiku` |
+| `ask.effort` | Claude Code's `--effort` (`low`, `medium`, `high`, `xhigh`, `max`). Default: the model's own |
 | `ask.max_turns` | Steps per answer, 1–100 (default 12) |
 | `ask.timeout_seconds` | Time limit of one question, 10–1800 (default 180) |
 | `ask.max_budget_usd` | Stop a question at this cost (`--max-budget-usd`). Default: no limit |
@@ -144,6 +145,34 @@ the settings pages never undo each other.
 | `check_updates` | Ask GitHub once a day whether a newer MemoRS Tray or memors-mcp exists (default `true`) |
 | `debug` | Enable the web inspector in stats windows |
 | `expert` | Show the advanced options in the settings window (default `false`). It only changes what the window shows; hidden options keep their values |
+
+## Ask history
+
+Every question asked with **Ask the Knowledge Base…** is appended to
+`$MEMORS_HOME/ask-log.jsonl` (0600) when it ends, whether it was answered, failed or was
+stopped. Nothing else reads the file, so it can be copied, edited or deleted by hand; the
+**Ask history** page (`/ask/log` on the tray's own pages) lists it. One line holds:
+
+| Key | Meaning |
+|---|---|
+| `id`, `time` | An identifier, and when the question was asked |
+| `server`, `kb` | The server's URL and its knowledge base |
+| `question`, `answer` | The question, and the answer as Markdown (for a stopped question, what there was of it) |
+| `context` | How many earlier answers of the conversation went with the question |
+| `outcome`, `error` | `answered`, `failed` or `stopped`, and why it failed |
+| `steps`, `titles` | The knowledge-base tools Claude called, and the titles of the `memo://` addresses they returned |
+| `turns`, `duration_ms`, `api_duration_ms` | Claude's `num_turns`, how long the run took, and how much of that Claude waited for the model (`duration_api_ms`) |
+| `session_id`, `stop_reason` | Claude's `session_id`, and its `subtype`: how the run ended (`success`, `error_max_turns`, `error_max_budget_usd`, …) |
+| `cost_usd` | Claude's `total_cost_usd`. Left out when Claude reported none: a run that was stopped or timed out |
+| `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`, `thinking_tokens` | Claude's `usage` |
+| `models` | The models that worked on it (the keys of Claude's `modelUsage`) |
+| `per_model` | For each of those models: `model`, its tokens (same keys as above) and `cost_usd`, from `modelUsage` |
+| `auth`, `model`, `effort`, `max_turns`, `timeout_seconds`, `max_budget_usd` | The `ask` settings the question ran with, defaults filled in |
+| `instructions` | `true` when `ask.instructions` was added to the system prompt (the text itself is not copied) |
+
+`cost_usd` is Claude Code's own figure at API prices. With a subscription sign-in nothing is
+charged per question, so read it as an estimate. The file holds questions and answers in
+plain text. Once it passes 16 MB the older half of its entries is dropped.
 
 ## Ask: how Claude Code runs
 
@@ -233,6 +262,7 @@ useless once it is used.
 | Path | Contents |
 |---|---|
 | `$MEMORS_HOME/tray.json` | Settings (above) |
+| `$MEMORS_HOME/ask-log.jsonl` | The Ask history (0600): one JSON object per question asked with **Ask the Knowledge Base…** (see Ask history above) |
 | `$MEMORS_HOME/tray.lock` | Held while MemoRS Tray runs; a second copy refuses to start |
 | `$MEMORS_HOME/logs/tray.log` | MemoRS Tray's own log (login codes are redacted) |
 | `$MEMORS_HOME/logs/serve-<kb>.log` | Output of the servers MemoRS Tray started |

@@ -60,7 +60,7 @@ func Load(homeDir string) (Options, error) {
 	}
 	a := cfg.AskSettings()
 	o := Options{
-		Binary: cfg.ClaudeBinary, Auth: a.Auth, Model: a.Model, Effort: a.Effort, MaxTurns: a.MaxTurns,
+		Binary: cfg.ClaudeBinary, Auth: a.Auth, Model: a.ModelName(), Effort: a.Effort, MaxTurns: a.MaxTurns,
 		Timeout: time.Duration(a.TimeoutSeconds) * time.Second, MaxBudgetUSD: a.MaxBudgetUSD,
 		Instructions: a.Instructions, Env: a.Env,
 	}
@@ -77,6 +77,14 @@ func (o Options) timeout() time.Duration {
 		return config.DefaultAskTimeout * time.Second
 	}
 	return o.Timeout
+}
+
+// turns is the step limit of one question.
+func (o Options) turns() int {
+	if o.MaxTurns <= 0 {
+		return config.DefaultAskTurns
+	}
+	return o.MaxTurns
 }
 
 // SecretFile is where the key or token for a sign-in method is kept,
@@ -241,15 +249,59 @@ type Exchange struct {
 	Question, Answer string
 }
 
-// Answer is what claude said.
+// Answer is what claude said, and what the run was: Ask fills everything
+// but Text and Titles for a question that failed or was stopped too, as
+// far as claude got to report it.
 type Answer struct {
 	Text  string
 	Turns int
 	Cost  float64 // USD, as claude reports it
-	Took  time.Duration
+	// CostKnown says claude reported a cost; one that was stopped or ran
+	// out of time reports nothing.
+	CostKnown bool
+	Usage     Usage
+	Models    []string // the models that worked on it, as claude names them
+	// PerModel is the tokens and cost of each model that worked on it.
+	PerModel []ModelUsage
+	Took     time.Duration
+	// APITook is the time claude spent waiting for the model.
+	APITook time.Duration
+	// SessionID is claude's session, and StopReason how it ended
+	// (success, error_max_turns, error_max_budget_usd, ...).
+	SessionID, StopReason string
+	// How claude was run, from the settings.
+	Auth, Model, Effort string
+	MaxTurns            int
+	Timeout             time.Duration
+	MaxBudgetUSD        float64
+	Instructions        bool // instructions were added to the system prompt
 	// Titles names the memo:// addresses the knowledge base's tools
 	// returned while claude worked, where a result gave a title.
 	Titles map[string]string
+}
+
+// Usage is the tokens one question took, summed over its steps.
+type Usage struct {
+	Input      int           `json:"input_tokens"`
+	Output     int           `json:"output_tokens"`
+	CacheRead  int           `json:"cache_read_input_tokens"`
+	CacheWrite int           `json:"cache_creation_input_tokens"`
+	Details    OutputDetails `json:"output_tokens_details"`
+}
+
+// OutputDetails breaks the output tokens down.
+type OutputDetails struct {
+	Thinking int `json:"thinking_tokens"`
+}
+
+// ModelUsage is the tokens and cost of one model, as claude reports it.
+type ModelUsage struct {
+	Model      string   `json:"-"`
+	Input      int      `json:"inputTokens"`
+	Output     int      `json:"outputTokens"`
+	CacheRead  int      `json:"cacheReadInputTokens"`
+	CacheWrite int      `json:"cacheCreationInputTokens"`
+	Cost       *float64 `json:"costUSD"`
 }
 
 // Event is something claude did on the way to an answer, reported while
@@ -302,10 +354,7 @@ const SystemPrompt = `You answer questions about one knowledge base, served by t
 // the MCP configuration file at mcpConfig and nothing else attached, as o
 // says. The isolation flags are not configurable.
 func Args(mcpConfig, prompt string, o Options) []string {
-	turns := o.MaxTurns
-	if turns <= 0 {
-		turns = config.DefaultAskTurns
-	}
+	turns := o.turns()
 	args := []string{
 		"-p", "--output-format", "stream-json", "--verbose", // one JSON event per line, as claude works
 		"--include-partial-messages", // the answer's text as it is written
@@ -436,39 +485,79 @@ func (r *Runner) Ask(ctx context.Context, srv Server, question string, history [
 	if r.Logf != nil {
 		r.Logf("ask %s: claude took %s (exit %v; sign-in %s, model %s)", srv.URL, took.Round(time.Millisecond), runErr, orDefault(o.Auth), orDefault(o.Model))
 	}
+	run := Answer{
+		Turns: res.Turns, Usage: res.Usage, Models: res.models(), PerModel: res.perModel(), Took: took,
+		APITook: time.Duration(res.APIMS) * time.Millisecond, SessionID: res.SessionID, StopReason: res.Subtype,
+		Auth: o.Auth, Model: o.Model, Effort: o.Effort, MaxTurns: o.turns(), Timeout: o.timeout(), MaxBudgetUSD: o.MaxBudgetUSD,
+		Instructions: strings.TrimSpace(o.Instructions) != "",
+	}
+	if res.Cost != nil {
+		run.Cost, run.CostKnown = *res.Cost, true
+	}
 	if parent.Err() != nil {
-		return Answer{}, ErrStopped
+		return run, ErrStopped
 	}
 	if !res.seen || (res.Result == "" && !res.IsError) {
 		if ctx.Err() != nil {
-			return Answer{}, fmt.Errorf("claude gave no answer within %s", o.timeout())
+			return run, fmt.Errorf("claude gave no answer within %s", o.timeout())
 		}
 		detail := strings.TrimSpace(errb.String())
 		if detail == "" {
 			detail = strings.TrimSpace(res.other)
 		}
 		if runErr != nil {
-			return Answer{}, fmt.Errorf("claude failed: %v%s", runErr, tail(detail))
+			return run, fmt.Errorf("claude failed: %v%s", runErr, tail(detail))
 		}
-		return Answer{}, fmt.Errorf("claude gave an unexpected answer%s", tail(detail))
+		return run, fmt.Errorf("claude gave an unexpected answer%s", tail(detail))
 	}
 	if res.IsError {
-		return Answer{}, fmt.Errorf("claude: %s", strings.TrimSpace(res.Result))
+		return run, fmt.Errorf("claude: %s", strings.TrimSpace(res.Result))
 	}
-	return Answer{Text: strings.TrimSpace(res.Result), Turns: res.Turns, Cost: res.Cost, Took: took, Titles: res.titles}, nil
+	run.Text, run.Titles = strings.TrimSpace(res.Result), res.titles
+	return run, nil
 }
 
 // result is the last line of claude's output, and what was gathered on
 // the way to it.
 type result struct {
-	Result  string  `json:"result"`
-	IsError bool    `json:"is_error"`
-	Turns   int     `json:"num_turns"`
-	Cost    float64 `json:"total_cost_usd"`
+	Result  string   `json:"result"`
+	IsError bool     `json:"is_error"`
+	Turns   int      `json:"num_turns"`
+	Cost    *float64 `json:"total_cost_usd"` // nil: none reported
+	Usage   Usage    `json:"usage"`
+	// ModelUsage is keyed by the name of each model that worked.
+	ModelUsage map[string]ModelUsage `json:"modelUsage"`
+	APIMS      int64                 `json:"duration_api_ms"`
+	SessionID  string                `json:"session_id"`
+	Subtype    string                `json:"subtype"`
 
 	seen   bool              // a result line arrived
 	titles map[string]string // memo:// address to title, from tool results
 	other  string            // output that was not an event, for an error message
+}
+
+// models names the models that worked, in a fixed order.
+func (r result) models() []string {
+	if len(r.ModelUsage) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(r.ModelUsage))
+	for name := range r.ModelUsage {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names
+}
+
+// perModel is ModelUsage in the order of models.
+func (r result) perModel() []ModelUsage {
+	var out []ModelUsage
+	for _, name := range r.models() {
+		m := r.ModelUsage[name]
+		m.Model = name
+		out = append(out, m)
+	}
+	return out
 }
 
 // streamLine is one event of claude's stream-json output, as far as Ask

@@ -11,6 +11,17 @@ All notable changes. Tags follow semantic versioning; each tag has an eval repor
   hidden until **Advanced options** is ticked; the choice is kept as `expert` in `tray.json`.
   Hidden options keep their values. **Ask settings…** opens the Ask tab, and choosing a tab
   does not count as an unsaved change.
+- **MemoRS Tray**: Ask history. Every question asked with **Ask the Knowledge Base…** is
+  recorded in `ask-log.jsonl` under the MemoRS home (0600), answered or not: the question,
+  the answer, the lookups, the model, the tokens, how long it took and what Claude Code
+  reports it cost. **History…** in the Ask window (and **Ask history…** in Settings) lists
+  them newest first, with the cost today, in the last 7 and 30 days and in all, narrowed to a
+  knowledge base or to some words if you like. The cost also shows under each answer. Each
+  question unfolds to everything recorded about its run: models asked for and used, effort,
+  sign-in, limits, tokens (with cache and thinking), cost per model, model wait time, how the
+  run ended and its session.
+- **MemoRS Tray**: Ask answers with Haiku unless `ask.model` names another model (it used to
+  be Claude Code's own default), and the Ask window shows the model next to the question box.
 - **MemoRS Tray**: one window. Settings, the setup assistant, Updates, Configure Your Agent
   and each server's Ask and Stats pages now open as tabs of a single window instead of a
   window each. A page that is already open comes forward; ⌃⇥ and ⌃⇧⇥ switch tabs; a tab

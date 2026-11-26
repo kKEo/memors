@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/kKEo/memors/tray/internal/config"
 )
 
 // fakeClaude is a script standing in for claude: it records its arguments
@@ -128,6 +130,13 @@ func TestSecrets(t *testing.T) {
 	if _, err := Load(home); err == nil || !strings.Contains(err.Error(), "enter it in Settings") {
 		t.Errorf("a sign-in without its key: %v", err)
 	}
+	// With no model set, Haiku answers.
+	if err := os.WriteFile(filepath.Join(home, "tray.json"), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if o, err := Load(home); err != nil || o.Model != "haiku" {
+		t.Errorf("default model: %+v, %v", o, err)
+	}
 	if o, err := Load(t.TempDir()); err != nil || o.Auth != "" || o.Secret != "" {
 		t.Errorf("no tray.json: %+v, %v", o, err)
 	}
@@ -185,7 +194,7 @@ echo '{"result":"The answer.","is_error":false,"num_turns":3,"total_cost_usd":0.
 		return Options{Binary: bin, Auth: "api_key", Secret: "sk-chosen", Model: "sonnet", Env: map[string]string{"ASK_EXTRA": "yes"}}, nil
 	}}
 	a, err := r.Ask(context.Background(), Server{URL: "http://127.0.0.1:8765", Auth: "none"}, "why?", nil, nil)
-	if err != nil || a.Text != "The answer." || a.Turns != 3 || a.Cost != 0.01 {
+	if err != nil || a.Text != "The answer." || a.Turns != 3 || a.Cost != 0.01 || !a.CostKnown || a.Auth != "api_key" || a.Model != "sonnet" {
 		t.Fatalf("answer = %+v, %v", a, err)
 	}
 	got, _ := os.ReadFile(log)
@@ -275,5 +284,34 @@ exec sleep 30`)
 	_, err := r.Ask(ctx, Server{URL: "http://127.0.0.1:8765"}, "q", nil, func(Event) { cancel() })
 	if err != ErrStopped || time.Since(started) > 10*time.Second {
 		t.Errorf("stopped: %v after %s", err, time.Since(started))
+	}
+}
+
+// What a run was (cost, tokens, models) is reported for a question claude
+// refused as well; a run that was cut short reports no cost.
+func TestAskRunDetails(t *testing.T) {
+	bin := fakeClaude(t, `echo '{"type":"result","result":"Out of budget.","is_error":true,"num_turns":2,"total_cost_usd":0.5,"usage":{"input_tokens":10,"output_tokens":20,"cache_read_input_tokens":300,"cache_creation_input_tokens":40,"output_tokens_details":{"thinking_tokens":7}},"modelUsage":{"claude-b":{"inputTokens":4,"outputTokens":5,"cacheReadInputTokens":300,"cacheCreationInputTokens":40,"costUSD":0.4},"claude-a":{"inputTokens":6,"outputTokens":15}},"duration_api_ms":1222,"session_id":"s-1","subtype":"error_max_budget_usd"}'`)
+	r := &Runner{Options: func() (Options, error) {
+		return Options{Binary: bin, Model: "haiku", Effort: "low", MaxBudgetUSD: 0.5, Instructions: " Be brief. "}, nil
+	}}
+	a, err := r.Ask(context.Background(), Server{URL: "http://127.0.0.1:8765"}, "q", nil, nil)
+	if err == nil || !strings.Contains(err.Error(), "Out of budget.") {
+		t.Fatalf("err = %v", err)
+	}
+	if a.Text != "" || !a.CostKnown || a.Cost != 0.5 || a.Turns != 2 ||
+		a.Usage != (Usage{Input: 10, Output: 20, CacheRead: 300, CacheWrite: 40, Details: OutputDetails{Thinking: 7}}) ||
+		!slices.Equal(a.Models, []string{"claude-a", "claude-b"}) || a.Model != "haiku" || a.Effort != "low" || a.Took <= 0 ||
+		a.APITook != 1222*time.Millisecond || a.SessionID != "s-1" || a.StopReason != "error_max_budget_usd" ||
+		a.MaxTurns != config.DefaultAskTurns || a.Timeout != config.DefaultAskTimeout*time.Second || a.MaxBudgetUSD != 0.5 || !a.Instructions {
+		t.Errorf("run = %+v", a)
+	}
+	if len(a.PerModel) != 2 || a.PerModel[0].Model != "claude-a" || a.PerModel[0].Output != 15 || a.PerModel[0].Cost != nil ||
+		a.PerModel[1].Model != "claude-b" || a.PerModel[1].CacheRead != 300 || a.PerModel[1].Cost == nil || *a.PerModel[1].Cost != 0.4 {
+		t.Errorf("per model = %+v", a.PerModel)
+	}
+	bin = fakeClaude(t, `echo 'not json'; exit 3`)
+	r = &Runner{Options: func() (Options, error) { return Options{Binary: bin}, nil }}
+	if a, err = r.Ask(context.Background(), Server{URL: "http://127.0.0.1:8765"}, "q", nil, nil); err == nil || a.CostKnown || a.Took <= 0 {
+		t.Errorf("a failed run = %+v, %v", a, err)
 	}
 }

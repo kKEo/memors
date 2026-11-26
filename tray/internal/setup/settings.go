@@ -59,6 +59,7 @@ type settingsData struct {
 	AskSecretStored bool
 	AskSecretName   string
 	AskModel        string
+	AskDefaultModel string
 	AskEffort       string
 	AskEfforts      []string
 	AskTurns        string
@@ -109,14 +110,10 @@ func askAuthLabel(auth string) string {
 	return auth
 }
 
-// askSummary is one line on how Ask runs Claude Code.
+// askSummary is one line on how Ask runs Claude Code, besides the model,
+// which the Ask page shows next to the question box.
 func askSummary(a config.Ask) string {
 	parts := []string{askAuthLabel(a.Auth)}
-	if a.Model != "" {
-		parts = append(parts, "model "+a.Model)
-	} else {
-		parts = append(parts, "default model")
-	}
 	if a.Effort != "" {
 		parts = append(parts, a.Effort+" effort")
 	}
@@ -401,6 +398,7 @@ func (s *Server) settingsFrom(ctx context.Context, cfg *config.Config) settingsD
 	d.AskSecretName = ask.SecretName(a.Auth)
 	d.AskSecretStored = ask.HasSecret(s.d.Home, a.Auth)
 	d.AskModel, d.AskEffort, d.AskEfforts = a.Model, a.Effort, config.AskEfforts
+	d.AskDefaultModel = config.DefaultAskModel
 	d.AskTurns, d.AskTimeout = strconv.Itoa(a.Turns()), strconv.Itoa(a.Timeout())
 	if a.MaxBudgetUSD > 0 {
 		d.AskBudget = strconv.FormatFloat(a.MaxBudgetUSD, 'f', -1, 64)

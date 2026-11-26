@@ -13,11 +13,12 @@ make tray-test        # cd tray && go vet ./... && go test ./... -race -count=1
 |---|---|
 | `app` | Agents appearing and leaving, unreachable servers, start/stop/restart, autostart, shutdown, a bad config shown to the user, first-run behaviour, the update check and its menu, relaunch after an update |
 | `supervisor` | Starting and stopping the server, crashes, killing a stubborn process, the child's environment, log rotation, stopping a server the tray did not start |
-| `setup` | The setup wizard (install, knowledge base, failure paths), settings (tabs, save, refuse bad input, conflicts), access control, connect pages for each client, the updates page |
+| `setup` | The setup wizard (install, knowledge base, failure paths), settings (tabs, save, refuse bad input, conflicts), the Ask page (the model by the question box), the Ask history page (totals, selection, pages, clearing, the run details of each question), access control, connect pages for each client, the updates page |
 | `installer` | Install, refusing bad downloads, release lookup errors, the tray's own install and app bundle |
 | `menu` | How each menu item renders |
 | `discover` | Finding servers, refusing untrusted directories |
 | `client` | Reading `/live.json` and the login link, errors, loopback only |
+| `asklog` | The Ask history file: appending, reading past broken lines, permissions, clearing, dropping the older half at the size bound |
 | small packages | `config`, `home`, `locate`, `loginitem`, `update`, `webpolicy`, `icon` |
 
 Most supervisor tests do not start a real server. The test binary re-executes itself as a fake

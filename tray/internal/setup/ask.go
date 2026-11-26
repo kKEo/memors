@@ -16,6 +16,7 @@ import (
 
 	"github.com/kKEo/memors/internal/memomd"
 	"github.com/kKEo/memors/tray/internal/ask"
+	"github.com/kKEo/memors/tray/internal/asklog"
 	"github.com/kKEo/memors/tray/internal/menu"
 )
 
@@ -27,7 +28,8 @@ import (
 // happens, then the answer, then the box for the next question. Reloading
 // meanwhile replays what has happened and carries on. The conversation
 // lives in memory, per server, until the window clears it or memors-tray
-// quits.
+// quits. Every question is also written to the record on disk (package
+// asklog), which the Ask history page shows (asklog.go).
 
 // maxHistory bounds the exchanges kept, and handed to claude as context.
 const maxHistory = 8
@@ -53,6 +55,7 @@ type exchange struct {
 	Steps        []step        // what claude did in the knowledge base
 	Took         string
 	Turns        int
+	Cost         string // what claude reported it cost; empty when it reported nothing
 	Err          string // why there is no answer
 	Stopped      bool   // stopped from the window; Answer is what there was
 }
@@ -108,6 +111,9 @@ func (s step) Quoted() bool { return s.Tool == "search" }
 // liveTurn is a question on its way to an answer.
 type liveTurn struct {
 	question string
+	kb       string
+	started  time.Time
+	context  int // the earlier exchanges it was asked with
 	cancel   context.CancelFunc
 	events   []ask.Event
 	changed  chan struct{} // closed, and replaced, at every event
@@ -131,7 +137,8 @@ type askData struct {
 	ClaudeWhy  string
 	MTLS       bool
 	Copied     int    // 1-based index of the answer just copied
-	Setup      string // how Claude Code runs: sign-in, model
+	Model      string // the model that answers
+	Setup      string // how else Claude Code runs: sign-in, effort
 }
 
 // CanAsk reports whether the page offers the question box.
@@ -180,7 +187,8 @@ func (s *Server) askPage(w http.ResponseWriter, r *http.Request) {
 		d.Copied = copied
 	}
 	cfg, _, _ := s.loadConfig()
-	d.Setup = askSummary(cfg.AskSettings())
+	a := cfg.AskSettings()
+	d.Model, d.Setup = a.ModelName(), askSummary(a)
 	if s.d.FindClaude != nil {
 		if _, err := s.d.FindClaude(cfg.ClaudeBinary); err != nil {
 			d.ClaudeWhy = err.Error()
@@ -354,7 +362,7 @@ func (s *Server) begin(server string, v menu.ServerView, question string, again 
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	lt := &liveTurn{question: question, cancel: cancel, changed: make(chan struct{}), done: make(chan struct{})}
+	lt := &liveTurn{question: question, kb: v.KB, started: time.Now(), cancel: cancel, changed: make(chan struct{}), done: make(chan struct{})}
 	c.live = lt
 	var history []ask.Exchange
 	for _, e := range c.history {
@@ -362,6 +370,7 @@ func (s *Server) begin(server string, v menu.ServerView, question string, again 
 			history = append(history, e.Exchange)
 		}
 	}
+	lt.context = len(history)
 	s.mu.Unlock()
 	srv := ask.Server{URL: v.URL, Auth: v.Auth, TokenFile: v.TokenFile, DefaultTokenFile: filepath.Join(s.d.Home, "http-token"), MTLS: v.MTLS}
 	go s.answer(ctx, server, c, lt, srv, history)
@@ -382,10 +391,6 @@ func (s *Server) answer(ctx context.Context, server string, c *conversation, lt 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	defer close(lt.done)
-	if s.asks[server] != c || c.live != lt { // cleared meanwhile
-		return
-	}
-	c.live = nil
 	ex := exchange{Exchange: ask.Exchange{Question: lt.question}}
 	text := ""
 	for _, e := range lt.events {
@@ -395,6 +400,9 @@ func (s *Server) answer(ctx context.Context, server string, c *conversation, lt 
 		} else {
 			text += e.Text
 		}
+	}
+	if a.CostKnown {
+		ex.Cost = money(a.Cost)
 	}
 	switch {
 	case err == nil:
@@ -407,10 +415,55 @@ func (s *Server) answer(ctx context.Context, server string, c *conversation, lt 
 		s.d.Logf("ask %s: %v", srv.URL, err)
 		ex.Err = err.Error()
 	}
+	// The record keeps every question, also one whose conversation was
+	// cleared while claude worked: it was asked, and it cost what it cost.
+	if err := s.asklog.Append(logEntry(server, lt, ex, a)); err != nil {
+		s.d.Logf("ask history: %v", err)
+	}
+	if s.asks[server] != c || c.live != lt { // cleared meanwhile
+		return
+	}
+	c.live = nil
 	c.history = append(c.history, ex)
 	if len(c.history) > maxHistory {
 		c.history = c.history[len(c.history)-maxHistory:]
 	}
+}
+
+// logEntry is the record of one question: lt as it was asked, ex what
+// came of it, run what claude reported.
+func logEntry(server string, lt *liveTurn, ex exchange, run ask.Answer) asklog.Entry {
+	e := asklog.Entry{
+		Time: lt.started, Server: server, KB: lt.kb, Context: lt.context, Question: lt.question, Answer: ex.Answer,
+		Outcome: asklog.Answered, Error: ex.Err, Titles: run.Titles,
+		Turns: run.Turns, DurationMS: run.Took.Milliseconds(),
+		InputTokens: run.Usage.Input, OutputTokens: run.Usage.Output, CacheReadTokens: run.Usage.CacheRead, CacheWriteTokens: run.Usage.CacheWrite,
+		ThinkingTokens: run.Usage.Details.Thinking, Models: run.Models,
+		APIDurationMS: run.APITook.Milliseconds(), SessionID: run.SessionID, StopReason: run.StopReason,
+		Auth: run.Auth, Model: run.Model, Effort: run.Effort, MaxTurns: run.MaxTurns,
+		TimeoutSeconds: int(run.Timeout / time.Second), MaxBudgetUSD: run.MaxBudgetUSD, Instructions: run.Instructions,
+	}
+	for _, m := range run.PerModel {
+		e.PerModel = append(e.PerModel, asklog.ModelUse{Model: m.Model, InputTokens: m.Input, OutputTokens: m.Output,
+			CacheReadTokens: m.CacheRead, CacheWriteTokens: m.CacheWrite, CostUSD: m.Cost})
+	}
+	switch {
+	case ex.Stopped:
+		e.Outcome = asklog.Stopped
+	case ex.Err != "":
+		e.Outcome = asklog.Failed
+	}
+	if e.DurationMS == 0 { // claude never ran
+		e.DurationMS = time.Since(lt.started).Milliseconds()
+	}
+	if run.CostKnown {
+		cost := run.Cost
+		e.CostUSD = &cost
+	}
+	for _, st := range ex.Steps {
+		e.Steps = append(e.Steps, asklog.Step{Tool: st.Tool, Detail: st.Detail})
+	}
+	return e
 }
 
 // fill renders an answer and lists the memories it cites, each linked to

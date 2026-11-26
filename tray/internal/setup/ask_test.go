@@ -9,12 +9,14 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/kKEo/memors/tray/internal/ask"
+	"github.com/kKEo/memors/tray/internal/asklog"
 	"github.com/kKEo/memors/tray/internal/config"
 	"github.com/kKEo/memors/tray/internal/menu"
 )
@@ -50,7 +52,14 @@ func (f *fakeAsker) Ask(ctx context.Context, srv ask.Server, q string, h []ask.E
 	if err != nil {
 		return ask.Answer{}, err
 	}
-	return ask.Answer{Text: f.answer, Turns: 3, Took: 4 * time.Second, Titles: map[string]string{"memo://doc/1": "The <big> answer"}}, nil
+	return ask.Answer{Text: f.answer, Turns: 3, Took: 4 * time.Second, Titles: map[string]string{"memo://doc/1": "The <big> answer"},
+		Cost: 0.0125, CostKnown: true, Usage: ask.Usage{Input: 1200, Output: 340, CacheRead: 56000, Details: ask.OutputDetails{Thinking: 20}},
+		Models: []string{"claude-test-1", "claude-test-2"}, PerModel: []ask.ModelUsage{
+			{Model: "claude-test-1", Input: 1000, Output: 300, CacheRead: 56000, Cost: new(0.0100)},
+			{Model: "claude-test-2", Input: 200, Output: 40, Cost: new(0.0025)},
+		},
+		APITook: 3500 * time.Millisecond, SessionID: "session-1", StopReason: "success",
+		Model: "haiku", Effort: "low", MaxTurns: 12, Timeout: 180 * time.Second, MaxBudgetUSD: 0.5, Instructions: true}, nil
 }
 
 func askHarness(t *testing.T) (*harness, *fakeAsker) {
@@ -289,7 +298,7 @@ func TestAskSettings(t *testing.T) {
 	}
 	// The Ask window says how Claude Code runs and links to its settings.
 	body := h.enter(askPage())
-	for _, want := range []string{"Claude Code&#39;s own sign-in · default model", `href="/settings?back=` + strings.ToLower(url.QueryEscape(connectServer)) + `&amp;tab=ask"`} {
+	for _, want := range []string{"Claude Code&#39;s own sign-in", "Model <b>haiku</b>", `href="/settings?back=` + strings.ToLower(url.QueryEscape(connectServer)) + `&amp;tab=ask"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("ask page lacks %q:\n%s", want, body)
 		}
@@ -341,7 +350,7 @@ func TestAskSettings(t *testing.T) {
 		t.Errorf("stored key: %+v, %v", o, err)
 	}
 	_, body = h.get(h.s.Origin() + askPage())
-	if !strings.Contains(body, "Anthropic API key · model sonnet · low effort") {
+	if !strings.Contains(body, "Anthropic API key · low effort") || !strings.Contains(body, "Model <b>sonnet</b>") {
 		t.Errorf("ask page does not name the new setup:\n%s", body)
 	}
 	// Saving again with the key field empty keeps the key and the Claude location.
@@ -386,5 +395,102 @@ func TestAskSettings(t *testing.T) {
 	}
 	if c := h.cfg(); c.Ask != nil || ask.HasSecret(h.home, "oauth_token") {
 		t.Errorf("a refused form was stored: %+v", c.Ask)
+	}
+}
+
+// Every question lands in the record on disk, with what it cost, and the
+// Ask history page shows the record: totals, each question, a selection.
+func TestAskHistory(t *testing.T) {
+	h, f := askHarness(t)
+	_, body := h.get(h.s.Origin() + "/enter?k=" + h.s.secret + "&next=/ask/log")
+	lacks(t, "the empty history", body, "<h1>Ask history</h1>", "No questions yet")
+
+	h.follow("/ask", askForm("question", "What is the <answer>?")).rest()
+	f.mu.Lock()
+	f.err = errors.New("claude: out of budget")
+	f.mu.Unlock()
+	h.follow("/ask", askForm("question", "And why?")).rest()
+
+	// The conversation shows what the answer cost.
+	_, body = h.get(h.s.Origin() + askPage())
+	lacks(t, "the conversation", body, "4s · 3 steps · <span", "$0.0125", `href="/ask/log?server=`)
+
+	entries, err := h.s.asklog.Entries()
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("recorded %+v, %v", entries, err)
+	}
+	first, second := entries[0], entries[1]
+	if first.KB != "work" || first.Server != connectServer || first.Question != "What is the <answer>?" || !strings.Contains(first.Answer, "Forty-two") ||
+		first.Outcome != "answered" || first.CostUSD == nil || *first.CostUSD != 0.0125 || first.Turns != 3 || first.DurationMS != 4000 ||
+		first.InputTokens != 1200 || first.CacheReadTokens != 56000 || len(first.Steps) != 1 || first.Steps[0].Tool != "search" || first.Context != 0 {
+		t.Errorf("first entry = %+v", first)
+	}
+	if second.Outcome != "failed" || second.Error != "claude: out of budget" || second.CostUSD != nil || second.Context != 1 || second.Answer != "" {
+		t.Errorf("second entry = %+v", second)
+	}
+
+	_, body = h.get(h.s.Origin() + "/ask/log?" + url.Values{"server": {connectServer}}.Encode())
+	lacks(t, "the history", body, "Back to Ask", "2 questions", "What is the &lt;answer&gt;?", "And why?", "<strong>Forty-two.</strong>",
+		`<span class="cost">$0.0125</span>`, `<span class="cost">—</span>`, `<span class="outcome">Failed</span>`, "claude: out of budget",
+		"<b>$0.0125</b>", "+1 unknown",
+		"<dt>Model asked for</dt><dd>haiku</dd>", "<dt>Models that worked</dt><dd>claude-test-1, claude-test-2</dd>", "<dt>Effort</dt><dd>low</dd>",
+		"<dt>Sign-in</dt><dd>Claude Code&#39;s own sign-in</dd>", "<dt>Steps</dt><dd>3 steps, 1 lookup</dd>", "<dt>Took</dt><dd>4s, 3.5s of it waiting for the model</dd>",
+		"<dt>Limits</dt><dd>12 steps · 3 minutes · $0.50</dd>", "<dt>Instructions</dt><dd>added to the system prompt</dd>",
+		"<dt>Input tokens</dt><dd>1,200</dd>", "<dt>Cache read</dt><dd>56,000</dd>", "<dt>Output tokens</dt><dd>340 (20 thinking)</dd>",
+		"<dt>claude-test-1</dt><dd>57,000 in, 300 out, $0.0100</dd>", "<dt>claude-test-2</dt><dd>200 in, 40 out, $0.0025</dd>",
+		"<dt>Claude&#39;s end</dt><dd>success</dd>", "<dt>Session</dt><dd>session-1</dd>", "<dt>Follow-up</dt><dd>asked with 1 earlier answer</dd>", `Searching for <q class="what">the &lt;answer&gt;</q>`, "The &lt;big&gt; answer", `<option value="work">work</option>`)
+	if strings.Count(body, "<details class=\"asked\">") != 2 || strings.Index(body, "And why?") > strings.Index(body, "What is the &lt;answer&gt;?") {
+		t.Errorf("the history does not list both questions, newest first:\n%s", body)
+	}
+
+	// A selection: by words, by knowledge base.
+	_, body = h.get(h.s.Origin() + "/ask/log?q=FORTY")
+	lacks(t, "the selection", body, "1 of 2 questions", "Cost of this selection", "Show all")
+	if strings.Contains(body, "And why?") {
+		t.Error("the selection lists a question without the words")
+	}
+	if _, body = h.get(h.s.Origin() + "/ask/log?kb=other"); !strings.Contains(body, "No question matches") || !strings.Contains(body, "0 of 2 questions") {
+		t.Errorf("another knowledge base:\n%s", body)
+	}
+
+	// Clearing asks first.
+	_, body = h.get(h.s.Origin() + "/ask/log?clear=1")
+	lacks(t, "the question before clearing", body, "Clear the whole history, 2 questions?", `action="/ask/log/clear"`)
+	if n, _ := h.s.asklog.Entries(); len(n) != 2 {
+		t.Fatal("asking cleared the history")
+	}
+	h.post("/ask/log/open", url.Values{})
+	if len(h.opened) == 0 || !strings.HasSuffix(h.opened[len(h.opened)-1], "ask-log.jsonl") {
+		t.Errorf("opened %v", h.opened)
+	}
+	code, body := h.post("/ask/log/clear", url.Values{})
+	if code != 200 || !strings.Contains(body, "The history was cleared.") || !strings.Contains(body, "No questions yet") {
+		t.Errorf("clear: %d\n%s", code, body)
+	}
+	// The open conversation is untouched.
+	if _, body = h.get(h.s.Origin() + askPage()); !strings.Contains(body, "And why?") {
+		t.Error("clearing the history cleared the conversation")
+	}
+}
+
+// A long history comes a page at a time.
+func TestAskHistoryPages(t *testing.T) {
+	h, _ := askHarness(t)
+	at := time.Now().Add(-40 * 24 * time.Hour)
+	cost := 0.5
+	for i := range 2*logPageSize + 3 {
+		if err := h.s.asklog.Append(asklog.Entry{Time: at.Add(time.Duration(i) * time.Minute), KB: "work", Question: "question " + strconv.Itoa(i), Outcome: asklog.Answered, CostUSD: &cost}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body := h.enter("/ask/log")
+	lacks(t, "page 1", body, "53 questions · page 1 of 3", ">question 52<", `href="/ask/log?page=2"`, "<b>$26.50</b>", "<b>$0.00</b>")
+	if strings.Contains(body, ">question 27<") || strings.Contains(body, "Newer") {
+		t.Error("page 1 runs on")
+	}
+	_, body = h.get(h.s.Origin() + "/ask/log?page=9")
+	lacks(t, "the last page", body, "page 3 of 3", ">question 0<", `href="/ask/log?page=2"`)
+	if strings.Contains(body, "Older") {
+		t.Error("the last page offers an older one")
 	}
 }

@@ -47,7 +47,7 @@ type Config struct {
 
 // Ask is how the Ask window runs Claude Code: how it signs in, which
 // model answers, and the limits on one question. The zero value is
-// Claude Code as it is logged in, with its default model.
+// Claude Code as it is logged in, with DefaultAskModel.
 type Ask struct {
 	// Auth is how Claude Code signs in: empty (its own login, or whatever
 	// credentials MemoRS Tray's environment holds), api_key, oauth_token,
@@ -55,7 +55,7 @@ type Ask struct {
 	// here but in a file of its own under MEMORS_HOME.
 	Auth string `json:"auth,omitempty"`
 	// Model is claude's --model: an alias (sonnet, opus, haiku) or a full
-	// model name; empty means Claude Code's default.
+	// model name; empty means DefaultAskModel.
 	Model string `json:"model,omitempty"`
 	// Effort is claude's --effort; empty means the model's default.
 	Effort string `json:"effort,omitempty"`
@@ -81,6 +81,18 @@ const (
 	MaxAskTimeout      = 1800
 	MaxAskInstructions = 4000 // bytes
 )
+
+// DefaultAskModel answers when no model is set: the fastest and cheapest,
+// which is enough to look things up in a knowledge base.
+const DefaultAskModel = "haiku"
+
+// ModelName is the model that answers: Model, or DefaultAskModel.
+func (a Ask) ModelName() string {
+	if a.Model == "" {
+		return DefaultAskModel
+	}
+	return a.Model
+}
 
 // AskAuths are the values of Ask.Auth besides empty.
 var AskAuths = []string{"api_key", "oauth_token", "bedrock", "vertex", "foundry"}

@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/kKEo/memors/tray/internal/ask"
+	"github.com/kKEo/memors/tray/internal/asklog"
 	"github.com/kKEo/memors/tray/internal/installer"
 	"github.com/kKEo/memors/tray/internal/menu"
 	"github.com/kKEo/memors/tray/internal/update"
@@ -119,6 +120,7 @@ type Server struct {
 	job      *job
 	trayJob  *trayJob
 	asks     map[string]*conversation // Ask windows, by server key
+	asklog   *asklog.Log              // every question asked, on disk
 	latest   *installer.Release
 	latestAt time.Time
 }
@@ -129,7 +131,7 @@ func New(d Deps) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{d: d, secret: rand.Text(), tmpl: t}, nil
+	return &Server{d: d, secret: rand.Text(), tmpl: t, asklog: asklog.Open(d.Home)}, nil
 }
 
 // Start listens on a free loopback port and serves until Close.
@@ -218,6 +220,9 @@ func (s *Server) Handler() http.Handler {
 	app.HandleFunc("GET /ask/open", s.askOpen)
 	app.HandleFunc("POST /ask/clear", s.askClear)
 	app.HandleFunc("POST /ask/copy", s.askCopy)
+	app.HandleFunc("GET /ask/log", s.askLogPage)
+	app.HandleFunc("POST /ask/log/clear", s.askLogClear)
+	app.HandleFunc("POST /ask/log/open", s.askLogOpen)
 	app.HandleFunc("GET /connect", s.connectChoose)
 	app.HandleFunc("GET /connect/{agent}", s.connectStep)
 	app.HandleFunc("POST /connect/copy", s.connectCopy)

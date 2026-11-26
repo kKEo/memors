@@ -78,7 +78,8 @@ which it covers once it arrives. */}}
 {{- if .E.Err}}<div class="note err"><b>No answer.</b> {{.E.Err}}</div>
 {{- else if .E.Stopped}}<div class="note">Stopped before the answer was finished.</div>{{end}}
 <div class="meta">
-{{- if .E.Answered}}<span>{{.E.Took}} · {{.E.Turns}} step{{if ne .E.Turns 1}}s{{end}}</span>{{end}}
+{{- if .E.Answered}}<span>{{.E.Took}} · {{.E.Turns}} step{{if ne .E.Turns 1}}s{{end}}{{if .E.Cost}} · <span title="What Claude Code reports this answer cost">{{.E.Cost}}</span>{{end}}</span>
+{{- else if .E.Cost}}<span title="What Claude Code reports this question cost">{{.E.Cost}}</span>{{end}}
 {{- if .E.Answer}}
 <form method="post" action="/ask/copy"><input type="hidden" name="server" value="{{.D.Server}}"><input type="hidden" name="n" value="{{.N}}"><button class="link">{{if eq .D.Copied .N}}Copied ✓{{else}}Copy answer{{end}}</button></form>
 {{- end}}
@@ -95,10 +96,11 @@ which it covers once it arrives. */}}
 <form method="post" action="/ask" class="composer">
 <input type="hidden" name="server" value="{{.Server}}">
 <textarea id="question" name="question" rows="2" maxlength="4000" aria-label="{{if .History}}Follow-up question{{else}}Your question{{end}}" placeholder="{{if .History}}Ask a follow-up…{{else}}Ask about {{.KB}}…{{end}}" required autofocus></textarea>
+<a class="model" href="/settings?back={{.Server}}&amp;tab=ask" title="The model that answers. Change it in Ask settings.">Model <b>{{.Model}}</b></a>
 <button class="primary" title="Send (⌘↩)">Ask</button>
 </form>
 {{- end}}
-<div class="under"><span>{{.Setup}}</span><span class="sep">·</span><a href="/settings?back={{.Server}}&amp;tab=ask">Ask settings…</a>
+<div class="under"><span>{{.Setup}}</span><span class="sep">·</span><a href="/settings?back={{.Server}}&amp;tab=ask">Ask settings…</a><span class="sep">·</span><a href="/ask/log?server={{.Server}}">History…</a>
 {{- if .History}}<span class="sep">·</span><button class="link" form="clear">Clear conversation</button>{{end}}
 {{- if .CanAsk}}<span class="keys">⌘↩ to send</span>{{end}}</div>
 </div>

@@ -64,7 +64,8 @@
 <div class="panel" id="panel-ask">
 <section class="group"><h2>Claude Code</h2>
 <div class="row"><div class="hint">How <b>Ask the Knowledge Base…</b> runs Claude Code. It always runs with only the server's MCP attached; your own Claude Code settings are not read, so what it needs is set here. Changes apply to the next question.</div></div>
-<div class="row"><div class="status"><span class="dot{{if not .ClaudeOK}} bad{{end}}"></span><span>{{tilde .ClaudeStatus}}</span></div></div>
+<div class="row"><div class="status"><span class="dot{{if not .ClaudeOK}} bad{{end}}"></span><span>{{tilde .ClaudeStatus}}</span></div>
+<a class="button" href="/ask/log{{if .Back}}?server={{.Back}}{{end}}" title="Every question asked, and what it cost">Ask history…</a></div>
 <div class="row stack adv"><label class="label" for="claude_path">Claude Code location</label>
 <input type="text" id="claude_path" name="claude_path" value="{{.ClaudePath}}" placeholder="Find automatically ($PATH, ~/.local/bin, Homebrew, …)" class="wide"></div>
 <div class="row"><div><label class="label" for="ask_auth">Sign in with</label>
@@ -74,8 +75,8 @@
 <div class="hint">{{if .AskSecretStored}}{{if eq .AskSecretName "token"}}A token{{else}}An API key{{end}} is stored. Leave this empty to keep it.{{else}}Only for the API key and long-lived token sign-ins.{{end}} Kept in a file only you can read, never shown again, and deleted when you choose another sign-in.</div></div>
 <input type="password" id="ask_secret" name="ask_secret" value="" autocomplete="off" placeholder="{{if .AskSecretStored}}••••••••{{else}}sk-ant-…{{end}}"></div>
 <div class="row"><div><label class="label" for="ask_model">Model</label>
-<div class="hint">An alias (<code>sonnet</code>, <code>opus</code>, <code>haiku</code>) or a full model name, such as a Bedrock model ID. Empty: Claude Code's default.</div></div>
-<input type="text" id="ask_model" name="ask_model" value="{{.AskModel}}" placeholder="default"></div>
+<div class="hint">An alias (<code>sonnet</code>, <code>opus</code>, <code>haiku</code>) or a full model name, such as a Bedrock model ID. Empty: <code>{{.AskDefaultModel}}</code>, the fastest and cheapest.</div></div>
+<input type="text" id="ask_model" name="ask_model" value="{{.AskModel}}" placeholder="{{.AskDefaultModel}}"></div>
 <div class="row"><div><label class="label" for="ask_effort">Effort</label>
 <div class="hint">How hard the model thinks. Lower is faster and cheaper.</div></div>
 <select id="ask_effort" name="ask_effort"><option value=""{{if not .AskEffort}} selected{{end}}>Default</option>{{range .AskEfforts}}<option value="{{.}}"{{if eq . $.Data.AskEffort}} selected{{end}}>{{.}}</option>{{end}}</select></div>

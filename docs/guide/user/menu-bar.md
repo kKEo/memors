@@ -101,10 +101,37 @@ It needs Claude Code installed; the window says so when it is not found. MemoRS 
 `$PATH` and in the usual install folders; **Claude Code location** in Settings points it
 elsewhere. Servers that require a client certificate (mTLS) cannot be asked this way.
 
+### History and cost
+
+Every question you ask is kept, with its answer and what it cost. **History…** under the
+question box (or **Ask history…** on the **Ask** tab of Settings) opens the list:
+
+- **Cost**: the number of questions, the tokens they took and what they cost today, in the
+  last 7 days, in the last 30 days and in all. The cost is what Claude Code reports for each
+  question, in US dollars. With Claude Code's own sign-in (a subscription) it is what the
+  question would cost at API prices, not a charge. A question that was stopped or ran out of
+  time reports no cost and is counted as *unknown*.
+- **Questions**, newest first, 25 to a page: when it was asked, of which knowledge base, how
+  long it took and what it cost. Click one to unfold the answer, the lookups behind it and
+  everything recorded about the run: the model asked for and the models that worked, effort,
+  sign-in, the limits it ran under, the tokens (input, cache, output, thinking), the cost of
+  each model, how long Claude waited for the model, how the run ended and its session.
+  Questions that failed or were stopped are listed too.
+- The boxes at the top narrow the list to one knowledge base, or to questions and answers
+  that contain some words; the cost table then shows that selection.
+
+An answer under 1 dollar is shown to a hundredth of a cent, and the same figure appears under
+each answer in the conversation.
+
+The history is a file on your Mac, `~/.memors-mcp/ask-log.jsonl`, that only you can read;
+nothing is sent anywhere. **Open the history file** shows it, and **Clear history…** deletes
+it after asking. Clearing a conversation does not remove its questions from the history.
+
 ### Choosing the account and the model
 
-The line under the question box shows how Claude Code runs, for example *Claude Code's own
-sign-in · default model*. **Ask settings…** next to it opens the **Ask** tab of Settings;
+The question box shows the model that answers, **Model haiku** unless you choose another;
+click it to change it. The line under the box shows the sign-in and effort, for example
+*Claude Code's own sign-in · low effort*. **Ask settings…** next to it opens the **Ask** tab of Settings;
 **‹ Back to Ask** returns to the conversation. What you save applies to the next question.
 The last three items below show once **Advanced options** is ticked (see
 [Settings](#settings)).
@@ -115,8 +142,9 @@ The last three items below show once **Advanced options** is ticked (see
 - **API key or token**: type it once. MemoRS Tray keeps it in a file only you can read, never
   shows it again, and deletes it when you save another sign-in. Leave the field empty to keep
   the stored one.
-- **Model** and **Effort**: an alias such as `sonnet` or `haiku`, or a full model name; a
-  smaller model and a lower effort answer faster and cost less.
+- **Model** and **Effort**: an alias such as `sonnet` or `opus`, or a full model name. Left
+  empty, `haiku` answers: the fastest and cheapest, and enough for most lookups. A smaller
+  model and a lower effort answer faster and cost less.
 - **Extra instructions**: added to what MemoRS Tray tells Claude, for example the language to
   answer in.
 - **Claude Code location**: the `claude` file to run, when MemoRS Tray does not find it.
