@@ -89,7 +89,7 @@ in it, and the **Sources** under it, are links: a click opens that memory in the
 window. Under each answer, the line of lookups unfolds to show what was searched and read,
 **Copy answer** puts the answer on the clipboard, and **Ask again** (on the newest answer)
 replaces it with a new one. If a question fails, the reason takes the answer's place, with
-**Try again**. **Clear conversation** starts over.
+**Try again**. **New conversation** starts over; the one before stays in the list on the left.
 
 Under the hood MemoRS Tray runs Claude Code in headless mode with nothing but that server's
 MCP attached: no other MCP servers, skills, plugins, hooks or built-in tools. Claude can only
@@ -100,6 +100,48 @@ in to, unless you choose another sign-in (below).
 It needs Claude Code installed; the window says so when it is not found. MemoRS Tray looks on
 `$PATH` and in the usual install folders; **Claude Code location** in Settings points it
 elsewhere. Servers that require a client certificate (mTLS) cannot be asked this way.
+
+### Summarizing a conversation
+
+**Summarize…** under the question box writes the conversation up, once it has at least one
+answer. It opens a popup with two choices and an optional box:
+
+- **Summary**: a compact recap you can carry on from without rereading the conversation:
+  what was asked, what was found, what follows from it and what is still open.
+- **Article**: a piece with a title and a thesis, and the proof for it built from the
+  answers, for a reader who has not seen the conversation.
+- **Details** (optional): anything the write-up should take into account, such as its
+  purpose, the target audience, the length or the language.
+
+**Summarize** starts it; **Cancel**, or a click outside the popup, closes it. The write-up
+arrives in the conversation the way an answer does and can be stopped the same way. It keeps
+the `memo://` addresses of the answers it draws on, so its **Sources** open the same
+memories. **Copy summary** puts it on the clipboard as Markdown, and **Summarize again**
+replaces it with a new one in the same form.
+
+A write-up is made from the conversation alone: Claude Code gets no tools and no knowledge
+base for it, so it adds nothing the answers did not say. It covers the answered questions of
+the conversation, which keeps the last 8 exchanges; earlier write-ups are left out of a new
+one, but follow-up questions see them. It is one more Claude Code run, with the model and
+the limits of your Ask settings, and it is listed in the history with its cost.
+
+### Earlier conversations
+
+The pane on the left of the Ask window lists the conversations held with this knowledge base,
+the one asked something most recently first. Each shows its first question, when it was last
+asked something and how many questions it has; the window's own conversation is highlighted.
+Summaries and articles written of a conversation are listed under it.
+
+Click a conversation to carry it on: it comes back as it was, with its answers, lookups,
+sources and write-ups, and a follow-up, **Ask again** or **Summarize…** works on it as if it
+had never left the window. Click a summary or an article to go straight to it. The
+conversation it takes the place of is not lost; it stays in the list. Up to the last 8
+exchanges come back, as the window keeps no more. Nothing can be chosen while a question is
+being answered, and the pane is hidden when the window is narrow.
+
+The list is made from the history below, so **Clear history…** empties it too. Questions
+asked before MemoRS Tray kept conversations are grouped by guess: a question asked without
+earlier answers begins one, and its follow-ups and write-ups belong to it.
 
 ### History and cost
 

@@ -216,19 +216,48 @@ details.asked dl.facts dd { margin: 0; overflow-wrap: anywhere; font-variant-num
 .actions.pager { justify-content: center; margin: 0 0 6px; }
 
 /* Ask page: a conversation. Three rows: the header, the thread, and the
-   question box. The thread scrolls and, being a reversed column, rests at
-   its end: an answer that grows stays in view without any script. */
-body.chat { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
-body.chat header.top { grid-row: 1; padding: 10px 20px; }
+   question box, with the conversations pane to the left of the last two.
+   The thread scrolls and, being a reversed column, rests at its end: an
+   answer that grows stays in view without any script. */
+body.chat { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: 240px minmax(0, 1fr); }
+body.chat header.top { grid-row: 1; grid-column: 1 / -1; padding: 10px 20px; }
 body.chat .mark { width: 28px; height: 28px; border-radius: 8px; }
 body.chat .mark svg { width: 16px; height: 16px; }
-.scroll { grid-row: 2; grid-column: 1; overflow-y: auto; display: flex; flex-direction: column-reverse; }
+.scroll { grid-row: 2; grid-column: 2; overflow-y: auto; display: flex; flex-direction: column-reverse; }
 .scroll > .fill { flex: 1 1 0; }
 .thread { flex: none; width: 100%; max-width: 760px; margin: 0 auto; padding: 20px 24px 6px; }
 .thread.empty { margin: auto; }
-.bottom { grid-row: 3; grid-column: 1; background: var(--bg); padding: 6px 24px 12px; z-index: 1; }
+.bottom { grid-row: 3; grid-column: 2; background: var(--bg); padding: 6px 24px 12px; z-index: 1; }
 .bottom > * { max-width: 712px; margin-left: auto; margin-right: auto; }
 .bottom.stopbar { z-index: 0; }
+
+aside.past {
+  grid-row: 2 / 4; grid-column: 1; overflow-y: auto; padding: 12px 10px 16px;
+  background: var(--panel); border-right: 1px solid var(--line); font-size: 13px;
+}
+aside.past form.new button { width: 100%; }
+aside.past h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 16px 6px 6px; }
+aside.past ul { list-style: none; margin: 0; padding: 0; }
+aside.past li { margin: 0 0 2px; }
+aside.past button.conv, aside.past button.writeup {
+  display: block; width: 100%; text-align: left; border: 0; background: none; border-radius: 6px;
+  padding: 6px 8px; font-weight: 400; color: var(--text); cursor: pointer;
+}
+aside.past button.conv:hover:not(:disabled), aside.past button.writeup:hover:not(:disabled) { background: var(--accent-soft); }
+aside.past button:disabled { cursor: default; opacity: .6; }
+aside.past li.current > form button.conv { background: var(--accent-soft); }
+aside.past li.current > form button.conv .t { font-weight: 600; }
+aside.past .t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+aside.past .when { display: block; color: var(--muted); font-size: 11px; }
+aside.past ul.writeups { margin: 0 0 4px 12px; border-left: 2px solid var(--line); }
+aside.past button.writeup { padding: 3px 8px; font-size: 12px; color: var(--accent); }
+aside.past button.writeup .when { display: inline; }
+aside.past .none { color: var(--muted); font-size: 12px; margin: 0 6px; }
+@media (max-width: 720px) {
+  body.chat { grid-template-columns: minmax(0, 1fr); }
+  aside.past { display: none; }
+  .scroll, .bottom { grid-column: 1; }
+}
 
 .welcome { text-align: center; padding: 8px 0 20px; }
 .welcome h1 { font-size: 24px; margin-bottom: 8px; }
@@ -322,6 +351,29 @@ details.work .step:first-of-type { margin-top: 4px; }
 .under { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 7px; color: var(--muted); font-size: 12px; }
 .under .sep { color: var(--line); }
 .under .keys { margin-left: auto; }
+/* The Summarize popup, without script: a <details> whose summary is the
+   link in the line under the question box and, once open, also the dimmed
+   backdrop behind the sheet, so that clicking outside the sheet closes it. */
+details.pop > summary { list-style: none; cursor: pointer; color: var(--accent); }
+details.pop > summary::-webkit-details-marker { display: none; }
+details.pop > summary:hover { text-decoration: underline; }
+details.pop[open] > summary::before { content: ""; position: fixed; inset: 0; z-index: 2; background: rgba(0, 0, 0, .38); cursor: default; }
+details.pop > .sheet {
+  position: fixed; z-index: 3; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: min(460px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px; padding: 18px 20px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .28); font-size: 13px;
+}
+.sheet h2 { margin: 0 0 2px; font-size: 15px; }
+.sheet label.pick { display: flex; align-items: flex-start; gap: 10px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; cursor: pointer; }
+.sheet label.pick:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.sheet label.pick input { flex: none; margin-top: 2px; }
+.sheet label.pick > span { display: flex; flex-direction: column; gap: 1px; }
+.sheet label.details { margin-top: 4px; font-weight: 500; }
+.sheet label.details .muted { font-weight: 400; }
+.sheet textarea { font: inherit; min-height: 64px; }
+.sheet .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .thinking { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .thinking .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1s ease-in-out infinite alternate; }
 @keyframes pulse { from { opacity: .25; } to { opacity: 1; } }

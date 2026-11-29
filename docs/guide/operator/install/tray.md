@@ -158,7 +158,8 @@ stopped. Nothing else reads the file, so it can be copied, edited or deleted by 
 | `id`, `time` | An identifier, and when the question was asked |
 | `server`, `kb` | The server's URL and its knowledge base |
 | `question`, `answer` | The question, and the answer as Markdown (for a stopped question, what there was of it) |
-| `context` | How many earlier answers of the conversation went with the question |
+| `context` | How many earlier answers of the conversation went with the question; for a summary, how many answers it covers |
+| `kind`, `style` | `kind` is `summary` for a write-up made with **Summarize…**, and `style` is then `compact` or `article`; both are left out for a question. `question` then holds the request as the window showed it, with the details typed in the popup |
 | `outcome`, `error` | `answered`, `failed` or `stopped`, and why it failed |
 | `steps`, `titles` | The knowledge-base tools Claude called, and the titles of the `memo://` addresses they returned |
 | `turns`, `duration_ms`, `api_duration_ms` | Claude's `num_turns`, how long the run took, and how much of that Claude waited for the model (`duration_api_ms`) |

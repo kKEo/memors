@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kKEo/memors/internal/memomd"
 	"github.com/kKEo/memors/tray/internal/asklog"
 )
 
@@ -177,15 +176,9 @@ func logRowOf(e asklog.Entry) logRow {
 	if e.CostUSD != nil {
 		row.Cost = money(*e.CostUSD)
 	}
-	if e.Answer != "" {
-		href := func(uri string) string { return memoLink(e.Server, uri) }
-		row.HTML = memomd.Render(e.Answer, href)
-		for _, uri := range memomd.URIs(e.Answer) {
-			if h := href(uri); h != "" {
-				row.Sources = append(row.Sources, source{URI: uri, Title: e.Titles[uri], Href: h})
-			}
-		}
-	}
+	var ex exchange
+	fill(&ex, e.Server, e.Answer, e.Titles)
+	row.HTML, row.Sources = ex.HTML, ex.Sources
 	for _, st := range e.Steps {
 		row.Steps = append(row.Steps, step{Tool: st.Tool, Detail: st.Detail})
 	}
@@ -214,7 +207,10 @@ func logFacts(e asklog.Entry) []fact {
 		add("Outcome", "answered")
 	}
 	add("Claude's end", e.StopReason)
-	if e.Context > 0 {
+	switch {
+	case e.Kind == asklog.KindSummary:
+		add("Summary", e.Style+", of "+plural(e.Context, "answer"))
+	case e.Context > 0:
 		add("Follow-up", "asked with "+plural(e.Context, "earlier answer"))
 	}
 	took := (time.Duration(e.DurationMS) * time.Millisecond).Round(100 * time.Millisecond).String()

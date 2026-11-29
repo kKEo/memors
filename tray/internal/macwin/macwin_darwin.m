@@ -98,10 +98,12 @@ static NSString *changesText(NSArray<NSString *> *changed) {
 }
 
 // sendForm submits the page's question box, if it has one and the box is
-// filled in as the form requires.
+// filled in as the form requires; with the Summarize popup open and in use,
+// it submits that instead.
 static NSString *const sendForm =
     @"(function(){"
-     "const f = document.querySelector('form.composer');"
+     "const a = document.activeElement;"
+     "const f = (a && a.closest('details[open] form.sheet')) || document.querySelector('form.composer');"
      "if (f && f.reportValidity()) f.submit();"
      "})()";
 

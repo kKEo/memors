@@ -13,7 +13,7 @@ make tray-test        # cd tray && go vet ./... && go test ./... -race -count=1
 |---|---|
 | `app` | Agents appearing and leaving, unreachable servers, start/stop/restart, autostart, shutdown, a bad config shown to the user, first-run behaviour, the update check and its menu, relaunch after an update |
 | `supervisor` | Starting and stopping the server, crashes, killing a stubborn process, the child's environment, log rotation, stopping a server the tray did not start |
-| `setup` | The setup wizard (install, knowledge base, failure paths), settings (tabs, save, refuse bad input, conflicts), the Ask page (the model by the question box), the Ask history page (totals, selection, pages, clearing, the run details of each question), access control, connect pages for each client, the updates page |
+| `setup` | The setup wizard (install, knowledge base, failure paths), settings (tabs, save, refuse bad input, conflicts), the Ask page (the model by the question box, the Summarize popup and both forms of write-up, the conversations pane and resuming), the Ask history page (totals, selection, pages, clearing, the run details of each question), access control, connect pages for each client, the updates page |
 | `installer` | Install, refusing bad downloads, release lookup errors, the tray's own install and app bundle |
 | `menu` | How each menu item renders |
 | `discover` | Finding servers, refusing untrusted directories |
@@ -86,3 +86,33 @@ Window tabs, with two servers running:
    and **Save**: the asterisk goes. Switching between General, Servers and Ask adds none.
 8. In System Settings › Desktop & Dock, set **Prefer tabs** to *Never* and repeat step 1: still
    one window with tabs.
+
+The Summarize popup, in an Ask window with Claude Code installed:
+
+1. An empty conversation shows no **Summarize…**. Ask a question: once the answer is in,
+   **Summarize…** appears under the question box.
+2. Click it: a popup opens over the dimmed conversation, with **Summary** chosen, **Article**
+   and an empty **Details** box. A click outside the popup, and **Cancel**, close it.
+3. Choose **Article**, type a target audience in **Details** and press ⌘↩ (or **Summarize**):
+   the request shows as the newest turn with the details under it, the text arrives as it is
+   written, and the result has a title, the answers' **Sources**, a cost, **Copy summary**
+   and **Summarize again**.
+4. **Summarize…** again with **Summary**: a second write-up with the headings of the compact
+   form. **History…** lists both, each with a **Summary** line in its details.
+
+The conversations pane, in an Ask window with Claude Code installed:
+
+1. With no history the pane on the left says conversations show up there. Ask two questions
+   and **Summarize…**: the pane lists the conversation, highlighted, with its first question,
+   *2 questions* and a **Summary** under it.
+2. **New conversation** (in the pane or under the question box): the thread is empty, the
+   first conversation stays in the pane, no longer highlighted. Ask a question: it is listed
+   first.
+3. Click the first conversation: its questions, answers, sources and summary come back, and
+   **Summarize again** sits on the summary. Ask a follow-up: it knows the earlier answers, and
+   the pane says *3 questions*. **Ask again** on it, then come back to it: the question is
+   there once.
+4. Click the **Summary** under it: the window scrolls to the summary.
+5. While a question is being answered, every button in the pane is greyed out.
+6. Narrow the window below 720 points: the pane goes, the conversation takes the width.
+7. A conversation with another knowledge base, asked from that server's window, is not listed.

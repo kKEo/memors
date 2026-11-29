@@ -77,3 +77,36 @@ func TestLogTrims(t *testing.T) {
 		t.Errorf("the file is %d bytes", fi.Size())
 	}
 }
+
+func TestConversations(t *testing.T) {
+	at := time.Date(2026, 11, 26, 18, 0, 0, 0, time.UTC)
+	min := func(n int) time.Time { return at.Add(time.Duration(n) * time.Minute) }
+	a, b := "http://a", "http://b"
+	entries := []Entry{
+		// Older records, without conversations: grouped by guess, per server.
+		{ID: "l1", Time: min(0), Server: a, KB: "work", Question: "first?"},
+		{ID: "l2", Time: min(1), Server: b, KB: "home", Question: "elsewhere?"},
+		{ID: "l3", Time: min(2), Server: a, KB: "work", Question: "and then?", Context: 1},
+		{ID: "l4", Time: min(3), Server: a, KB: "work", Question: "Summarize", Kind: KindSummary, Context: 2},
+		{ID: "l5", Time: min(4), Server: a, KB: "work", Question: "fresh start?"},
+		// Kept conversations; e2 was asked again as e3.
+		{ID: "e1", Time: min(5), Server: a, KB: "work", Conversation: "c1", Question: "one?"},
+		{ID: "e2", Time: min(6), Server: a, KB: "work", Conversation: "c2", Question: "two?"},
+		{ID: "e3", Time: min(7), Server: a, KB: "work", Conversation: "c2", Question: "two?", Replaces: "e2"},
+		{ID: "e4", Time: min(8), Server: a, KB: "work", Conversation: "c1", Question: "one more?", Context: 1},
+		// A resumed older conversation carries on under its made-up ID.
+		{ID: "e5", Time: min(9), Server: a, KB: "work", Conversation: "legacy-l1", Question: "back to first?", Context: 3},
+	}
+	var got []string
+	for _, c := range Conversations(entries) {
+		ids := c.ID + ":"
+		for _, e := range c.Entries {
+			ids += " " + e.ID
+		}
+		got = append(got, ids)
+	}
+	want := []string{"legacy-l1: l1 l3 l4 e5", "c1: e1 e4", "c2: e3", "legacy-l5: l5", "legacy-l2: l2"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("conversations:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}

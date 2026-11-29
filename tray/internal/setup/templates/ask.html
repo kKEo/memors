@@ -16,9 +16,10 @@ which it covers once it arrives. */}}
 <header class="top"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
 <div class="title"><div class="app">{{.Title}}</div><div class="sub">Answers from this knowledge base only</div></div></header>
 {{- with .Data}}
+{{template "ask_past" .}}
 {{- if .Live}}
 <form method="post" action="/ask/stop" class="bottom stopbar"><input type="hidden" name="server" value="{{.Server}}">
-<div class="bar"><span class="thinking"><span class="dot"></span> Answering from the knowledge base…</span><button title="Stop this answer">Stop</button></div></form>
+<div class="bar"><span class="thinking"><span class="dot"></span> {{if .LiveSum}}Writing up the conversation…{{else}}Answering from the knowledge base…{{end}}</span><button title="Stop this {{if .LiveSum}}summary{{else}}answer{{end}}">Stop</button></div></form>
 {{- end}}
 <div class="scroll">{{if or .History .Live}}<div class="fill"></div>{{end}}
 <div class="thread{{if not (or .History .Live)}} empty{{end}}">
@@ -56,9 +57,38 @@ which it covers once it arrives. */}}
 <article class="turn live" id="live">
 <div class="q">{{.Live}}</div>
 <div class="work">
-<div class="step"><span>Asking Claude Code</span></div>
+<div class="step"><span>{{if .LiveSum}}Reading the conversation{{else}}Asking Claude Code{{end}}</span></div>
 {{end}}
 {{- end}}{{end}}
+
+{{/* ask_past is the left pane: the knowledge base's conversations from the
+record, each a button that makes it the window's conversation again, with
+its write-ups under it. Nothing is chosen while a question is answered. */}}
+{{define "ask_past"}}
+<aside class="past" aria-label="Conversations">
+<form method="post" action="/ask/clear" class="new"><input type="hidden" name="server" value="{{.Server}}"><button{{if .Live}} disabled{{end}} title="Start a new conversation; this one stays in the list">New conversation</button></form>
+<h2>Conversations</h2>
+{{- if .Past}}
+<ul>
+{{- range .Past}}
+<li{{if .Current}} class="current" aria-current="true"{{end}}>
+<form method="post" action="/ask/resume"><input type="hidden" name="server" value="{{$.Server}}"><input type="hidden" name="conversation" value="{{.ID}}"><button class="conv"{{if $.Live}} disabled{{end}} title="{{.Title}}"><span class="t">{{.Title}}</span><span class="when">{{.When}} · {{.Count}} question{{if ne .Count 1}}s{{end}}</span></button></form>
+{{- if .Writeups}}
+<ul class="writeups">
+{{- $id := .ID}}
+{{- range .Writeups}}
+<li><form method="post" action="/ask/resume"><input type="hidden" name="server" value="{{$.Server}}"><input type="hidden" name="conversation" value="{{$id}}"><input type="hidden" name="at" value="{{.Entry}}"><button class="writeup"{{if $.Live}} disabled{{end}}>{{.Label}} <span class="when">{{.When}}</span></button></form></li>
+{{- end}}
+</ul>
+{{- end}}
+</li>
+{{- end}}
+</ul>
+{{- else}}
+<p class="none">Conversations show up here once a question is answered.</p>
+{{- end}}
+</aside>
+{{- end}}
 
 {{define "ask_landed"}}<i class="end"></i></div>
 {{with .Data}}{{if .History}}{{template "ask_result" dict "E" (index .History (dec .Last)) "N" .Last "D" .}}{{end}}{{end}}
@@ -76,15 +106,15 @@ which it covers once it arrives. */}}
 </div>
 {{- end}}
 {{- if .E.Err}}<div class="note err"><b>No answer.</b> {{.E.Err}}</div>
-{{- else if .E.Stopped}}<div class="note">Stopped before the answer was finished.</div>{{end}}
+{{- else if .E.Stopped}}<div class="note">Stopped before the {{if .E.Summary}}summary{{else}}answer{{end}} was finished.</div>{{end}}
 <div class="meta">
 {{- if .E.Answered}}<span>{{.E.Took}} · {{.E.Turns}} step{{if ne .E.Turns 1}}s{{end}}{{if .E.Cost}} · <span title="What Claude Code reports this answer cost">{{.E.Cost}}</span>{{end}}</span>
 {{- else if .E.Cost}}<span title="What Claude Code reports this question cost">{{.E.Cost}}</span>{{end}}
 {{- if .E.Answer}}
-<form method="post" action="/ask/copy"><input type="hidden" name="server" value="{{.D.Server}}"><input type="hidden" name="n" value="{{.N}}"><button class="link">{{if eq .D.Copied .N}}Copied ✓{{else}}Copy answer{{end}}</button></form>
+<form method="post" action="/ask/copy"><input type="hidden" name="server" value="{{.D.Server}}"><input type="hidden" name="n" value="{{.N}}"><button class="link">{{if eq .D.Copied .N}}Copied ✓{{else if .E.Summary}}Copy summary{{else}}Copy answer{{end}}</button></form>
 {{- end}}
 {{- if and (eq .N .D.Last) .D.CanAsk (not .D.Live)}}
-<form method="post" action="/ask/retry"><input type="hidden" name="server" value="{{.D.Server}}"><button class="link" title="Ask this question again, in place of this answer">{{if .E.Answered}}Ask again{{else}}Try again{{end}}</button></form>
+<form method="post" action="/ask/retry"><input type="hidden" name="server" value="{{.D.Server}}"><button class="link" title="{{if .E.Summary}}Write it up again, in place of this summary{{else}}Ask this question again, in place of this answer{{end}}">{{if not .E.Answered}}Try again{{else if .E.Summary}}Summarize again{{else}}Ask again{{end}}</button></form>
 {{- end}}
 </div>
 {{- end}}
@@ -101,7 +131,21 @@ which it covers once it arrives. */}}
 </form>
 {{- end}}
 <div class="under"><span>{{.Setup}}</span><span class="sep">·</span><a href="/settings?back={{.Server}}&amp;tab=ask">Ask settings…</a><span class="sep">·</span><a href="/ask/log?server={{.Server}}">History…</a>
-{{- if .History}}<span class="sep">·</span><button class="link" form="clear">Clear conversation</button>{{end}}
+{{- if .CanSummarize}}<span class="sep">·</span>
+{{- /* A popup without script: the summary is the button, and once open also the
+dimmed backdrop, so a click outside the sheet closes it again. */}}
+<details class="pop"><summary title="Write this conversation up as a summary or an article">Summarize…</summary>
+<form method="post" action="/ask/summary" class="sheet">
+<input type="hidden" name="server" value="{{.Server}}">
+<h2>Summarize this conversation</h2>
+<label class="pick"><input type="radio" name="style" value="compact" checked><span><b>Summary</b><span class="muted">A compact recap to carry on from: what was asked, what was found, what is still open.</span></span></label>
+<label class="pick"><input type="radio" name="style" value="article"><span><b>Article</b><span class="muted">A piece with a thesis, and the proof for it from the answers.</span></span></label>
+<label class="details" for="details">Details <span class="muted">(optional)</span></label>
+<textarea id="details" name="details" rows="3" maxlength="2000" placeholder="Purpose, target audience, length, language…"></textarea>
+<div class="buttons"><a class="button" href="/ask?server={{.Server}}">Cancel</a><button class="primary">Summarize</button></div>
+</form></details>
+{{- end}}
+{{- if .History}}<span class="sep">·</span><button class="link" form="clear" title="Start a new conversation; this one stays in the list on the left">New conversation</button>{{end}}
 {{- if .CanAsk}}<span class="keys">⌘↩ to send</span>{{end}}</div>
 </div>
 <form id="clear" method="post" action="/ask/clear"><input type="hidden" name="server" value="{{.Server}}"></form>

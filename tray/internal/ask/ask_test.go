@@ -315,3 +315,68 @@ func TestAskRunDetails(t *testing.T) {
 		t.Errorf("a failed run = %+v, %v", a, err)
 	}
 }
+
+func TestSummaryPrompt(t *testing.T) {
+	history := []Exchange{{Question: "what?", Answer: "this, see memo://doc/1."}, {Question: "why?", Answer: "because."}}
+	compact := SummaryPrompt(Summary{}, history)
+	for _, want := range []string{"Q: what?", "A: this, see memo://doc/1.", "Q: why?", `"Still open"`} {
+		if !strings.Contains(compact, want) {
+			t.Errorf("compact prompt lacks %q:\n%s", want, compact)
+		}
+	}
+	if strings.Contains(compact, "thesis") || strings.Contains(compact, "What the reader asks") {
+		t.Errorf("compact prompt:\n%s", compact)
+	}
+	article := SummaryPrompt(Summary{Style: Article, Details: "  For the board.  "}, history)
+	for _, want := range []string{"Q: what?", "thesis", "prove it", "What the reader asks", "\nFor the board."} {
+		if !strings.Contains(article, want) {
+			t.Errorf("article prompt lacks %q:\n%s", want, article)
+		}
+	}
+	if strings.Contains(article, `"Still open"`) {
+		t.Errorf("article prompt:\n%s", article)
+	}
+	// An unknown style is the compact one; long details are cut at a rune.
+	if got := (Summary{Style: "poem", Details: strings.Repeat("ż", MaxSummaryDetails)}).Normal(); got.Style != Compact || len(got.Details) != MaxSummaryDetails {
+		t.Errorf("normal = %s, %d bytes of details", got.Style, len(got.Details))
+	}
+}
+
+// A write-up runs claude as isolated as a question does, and without the
+// knowledge base's MCP server: with no tools at all.
+func TestSummarize(t *testing.T) {
+	args := SummaryArgs("p", Options{Model: "sonnet", Instructions: "In Polish."})
+	for _, want := range [][]string{
+		{"-p"}, {"--setting-sources", ""}, {"--strict-mcp-config"}, {"--disable-slash-commands"}, {"--tools", ""}, {"--no-session-persistence"},
+		{"--system-prompt", SummarySystemPrompt}, {"--model", "sonnet"}, {"--append-system-prompt=In Polish."},
+	} {
+		if i := slices.Index(args, want[0]); i < 0 || (len(want) > 1 && (i+1 >= len(args) || args[i+1] != want[1])) {
+			t.Errorf("args lack %q: %q", want, args)
+		}
+	}
+	if slices.Contains(args, "--mcp-config") || slices.Contains(args, "--allowedTools") || args[len(args)-1] != "p" {
+		t.Errorf("args = %q", args)
+	}
+
+	log := filepath.Join(t.TempDir(), "args")
+	bin := fakeClaude(t, `printf '%s\n' "$@" > `+log+`
+ls >> `+log+`
+echo '{"result":"# The write-up","is_error":false,"num_turns":1,"total_cost_usd":0.02}'`)
+	r := &Runner{Options: func() (Options, error) { return Options{Binary: bin}, nil }}
+	a, err := r.Summarize(context.Background(), Summary{Style: Article, Details: "For the board."}, []Exchange{{Question: "what?", Answer: "this."}}, nil)
+	if err != nil || a.Text != "# The write-up" || a.Turns != 1 || a.Cost != 0.02 {
+		t.Fatalf("summary = %+v, %v", a, err)
+	}
+	got, _ := os.ReadFile(log)
+	for _, want := range []string{"--strict-mcp-config\n", "Q: what?\nA: this.", "thesis", "For the board."} {
+		if !strings.Contains(string(got), want) {
+			t.Errorf("claude did not see %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(string(got), "mcp.json") || strings.Contains(string(got), "--mcp-config") {
+		t.Errorf("claude got an MCP configuration:\n%s", got)
+	}
+	if _, err := r.Summarize(context.Background(), Summary{}, nil, nil); err == nil {
+		t.Error("summarized an empty conversation")
+	}
+}

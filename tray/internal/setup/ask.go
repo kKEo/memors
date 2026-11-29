@@ -42,6 +42,7 @@ const maxEvents = 4000
 
 // conversation is one server's Ask window.
 type conversation struct {
+	id      string // in the record on disk, which keeps it after the window forgets it
 	history []exchange
 	live    *liveTurn // the question claude is answering now
 }
@@ -50,6 +51,7 @@ type conversation struct {
 // what there was when it was stopped.
 type exchange struct {
 	ask.Exchange               // Answer is markdown, as claude wrote it
+	ID           string        // its entry in the record on disk
 	HTML         template.HTML // the answer, rendered
 	Sources      []source      // the memories the answer cites
 	Steps        []step        // what claude did in the knowledge base
@@ -58,10 +60,30 @@ type exchange struct {
 	Cost         string // what claude reported it cost; empty when it reported nothing
 	Err          string // why there is no answer
 	Stopped      bool   // stopped from the window; Answer is what there was
+	// Summary is set when the exchange is a write-up of the conversation
+	// before it, not a question to the knowledge base.
+	Summary *ask.Summary
 }
 
 // Answered reports whether the exchange is context for a follow-up.
 func (e exchange) Answered() bool { return e.Err == "" && !e.Stopped }
+
+// Summarizable reports whether the exchange belongs in a write-up of the
+// conversation: an answered question, not an earlier write-up.
+func (e exchange) Summarizable() bool { return e.Answered() && e.Summary == nil }
+
+// summaryRequest is what the conversation shows in place of a question
+// when a write-up was asked for.
+func summaryRequest(sum ask.Summary) string {
+	text := "Summarize this conversation."
+	if sum.Style == ask.Article {
+		text = "Write this conversation up as an article."
+	}
+	if sum.Details != "" {
+		text += "\n\n" + sum.Details
+	}
+	return text
+}
 
 // source is a memory an answer cites.
 type source struct {
@@ -112,12 +134,19 @@ func (s step) Quoted() bool { return s.Tool == "search" }
 type liveTurn struct {
 	question string
 	kb       string
+	id       string // its entry in the record
+	conv     string // the conversation's id
+	replaces string // the entry it is asked again in place of
 	started  time.Time
 	context  int // the earlier exchanges it was asked with
-	cancel   context.CancelFunc
-	events   []ask.Event
-	changed  chan struct{} // closed, and replaced, at every event
-	done     chan struct{} // closed once the exchange is in the history
+	// summary is set when the turn writes the conversation up; titles then
+	// names the memories the summarized answers cite.
+	summary *ask.Summary
+	titles  map[string]string
+	cancel  context.CancelFunc
+	events  []ask.Event
+	changed chan struct{} // closed, and replaced, at every event
+	done    chan struct{} // closed once the exchange is in the history
 }
 
 // starters are the questions an empty conversation offers; any knowledge
@@ -132,17 +161,34 @@ type askData struct {
 	Server, KB string
 	History    []exchange
 	Live       string // the question being answered
+	LiveSum    bool   // it is a write-up of the conversation, not a question
+	Summaries  bool   // write-ups can be made at all
 	Starters   []string
 	ClaudeOK   bool
 	ClaudeWhy  string
 	MTLS       bool
-	Copied     int    // 1-based index of the answer just copied
-	Model      string // the model that answers
-	Setup      string // how else Claude Code runs: sign-in, effort
+	Copied     int        // 1-based index of the answer just copied
+	Model      string     // the model that answers
+	Setup      string     // how else Claude Code runs: sign-in, effort
+	Past       []pastConv // this knowledge base's conversations, newest first
 }
 
 // CanAsk reports whether the page offers the question box.
 func (d askData) CanAsk() bool { return d.ClaudeOK && !d.MTLS }
+
+// CanSummarize reports whether the page offers to write the conversation
+// up: there is an answer to write up, and nothing is being answered.
+func (d askData) CanSummarize() bool {
+	if !d.Summaries || !d.CanAsk() || d.Live != "" {
+		return false
+	}
+	for _, e := range d.History {
+		if e.Summarizable() {
+			return true
+		}
+	}
+	return false
+}
 
 // Last is the 1-based index of the newest exchange.
 func (d askData) Last() int { return len(d.History) }
@@ -167,7 +213,7 @@ func (s *Server) conv(server string) *conversation {
 	}
 	c := s.asks[server]
 	if c == nil {
-		c = &conversation{}
+		c = &conversation{id: asklog.NewID(time.Now())}
 		s.asks[server] = c
 	}
 	return c
@@ -182,7 +228,7 @@ func (s *Server) askPage(w http.ResponseWriter, r *http.Request) {
 		s.render(w, "ask_gone.html", page{Title: "Ask the knowledge base"})
 		return
 	}
-	d := askData{Server: server, KB: v.KB, MTLS: v.MTLS, Starters: starters}
+	d := askData{Server: server, KB: v.KB, MTLS: v.MTLS, Starters: starters, Summaries: s.d.Summarize != nil}
 	if copied, err := parseIndex(r.URL.Query().Get("copied")); err == nil {
 		d.Copied = copied
 	}
@@ -203,9 +249,11 @@ func (s *Server) askPage(w http.ResponseWriter, r *http.Request) {
 	lt := c.live
 	d.History = append([]exchange(nil), c.history...)
 	if lt != nil {
-		d.Live = lt.question
+		d.Live, d.LiveSum = lt.question, lt.summary != nil
 	}
+	current := c.id
 	s.mu.Unlock()
+	d.Past = s.past(v.KB, current, time.Now())
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	p := page{Title: "Ask " + v.KB, Data: d}
@@ -217,7 +265,7 @@ func (s *Server) askPage(w http.ResponseWriter, r *http.Request) {
 			return // the window went away; claude carries on
 		}
 		s.mu.Lock()
-		d.History, d.Live = nil, ""
+		d.History, d.Live, d.LiveSum = nil, "", false
 		if cur := s.asks[server]; cur == c && c.live != lt && len(c.history) > 0 {
 			d.History = append([]exchange(nil), c.history...)
 		}
@@ -321,7 +369,7 @@ func (s *Server) askQuestion(w http.ResponseWriter, r *http.Request) {
 	}
 	server := r.PostForm.Get("server")
 	if v, ok := s.askFor(server); ok {
-		s.begin(server, v, r.PostForm.Get("question"), false)
+		s.begin(server, v, r.PostForm.Get("question"), nil, false)
 	}
 	http.Redirect(w, r, askURL(server), http.StatusSeeOther)
 }
@@ -331,27 +379,54 @@ func (s *Server) askQuestion(w http.ResponseWriter, r *http.Request) {
 func (s *Server) askRetry(w http.ResponseWriter, r *http.Request) {
 	server := r.FormValue("server")
 	if v, ok := s.askFor(server); ok {
-		s.begin(server, v, "", true)
+		s.begin(server, v, "", nil, true)
 	}
 	http.Redirect(w, r, askURL(server), http.StatusSeeOther)
 }
 
-// begin starts a question, unless one is being answered. With again the
-// question is the newest exchange's, which it replaces.
-func (s *Server) begin(server string, v menu.ServerView, question string, again bool) {
+// askSummary starts writing the conversation up, in the style and with the
+// details the popup gave, and sends the window back to the page, which
+// follows it as it follows an answer.
+func (s *Server) askSummary(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad form", http.StatusBadRequest)
+		return
+	}
+	server := r.PostForm.Get("server")
+	if v, ok := s.askFor(server); ok && s.d.Summarize != nil {
+		sum := ask.Summary{Style: r.PostForm.Get("style"), Details: r.PostForm.Get("details")}.Normal()
+		s.begin(server, v, "", &sum, false)
+	}
+	http.Redirect(w, r, askURL(server), http.StatusSeeOther)
+}
+
+// begin starts a question, unless one is being answered. With sum it is a
+// write-up of the conversation so far instead. With again it is the newest
+// exchange's question or write-up, which it replaces.
+func (s *Server) begin(server string, v menu.ServerView, question string, sum *ask.Summary, again bool) {
 	s.mu.Lock()
 	c := s.conv(server)
 	if c.live != nil { // one at a time; the page has no question box meanwhile
 		s.mu.Unlock()
 		return
 	}
+	var last exchange // the exchange asked again, which is put back if nothing starts
 	if again {
 		if len(c.history) == 0 {
 			s.mu.Unlock()
 			return
 		}
-		question = c.history[len(c.history)-1].Question
+		last = c.history[len(c.history)-1]
+		if last.Summary != nil && s.d.Summarize == nil {
+			s.mu.Unlock()
+			return
+		}
+		question, sum = last.Question, last.Summary
 		c.history = c.history[:len(c.history)-1]
+	}
+	if sum != nil {
+		question = summaryRequest(*sum)
 	}
 	question = strings.TrimSpace(question)
 	if len(question) > maxQuestion {
@@ -362,14 +437,39 @@ func (s *Server) begin(server string, v menu.ServerView, question string, again 
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	lt := &liveTurn{question: question, kb: v.KB, started: time.Now(), cancel: cancel, changed: make(chan struct{}), done: make(chan struct{})}
-	c.live = lt
+	now := time.Now()
+	lt := &liveTurn{question: question, kb: v.KB, started: now, id: asklog.NewID(now), conv: c.id, cancel: cancel, changed: make(chan struct{}), done: make(chan struct{}), summary: sum}
+	if again {
+		lt.replaces = last.ID
+	}
+	// A question gets every answered exchange as its context, write-ups
+	// included; a write-up covers the answered questions only.
 	var history []ask.Exchange
 	for _, e := range c.history {
-		if e.Answered() {
+		switch {
+		case sum == nil && e.Answered():
 			history = append(history, e.Exchange)
+		case sum != nil && e.Summarizable():
+			history = append(history, e.Exchange)
+			for _, src := range e.Sources {
+				if src.Title != "" {
+					if lt.titles == nil {
+						lt.titles = map[string]string{}
+					}
+					lt.titles[src.URI] = src.Title
+				}
+			}
 		}
 	}
+	if sum != nil && len(history) == 0 { // nothing to write up
+		cancel()
+		if again {
+			c.history = append(c.history, last)
+		}
+		s.mu.Unlock()
+		return
+	}
+	c.live = lt
 	lt.context = len(history)
 	s.mu.Unlock()
 	srv := ask.Server{URL: v.URL, Auth: v.Auth, TokenFile: v.TokenFile, DefaultTokenFile: filepath.Join(s.d.Home, "http-token"), MTLS: v.MTLS}
@@ -378,7 +478,7 @@ func (s *Server) begin(server string, v menu.ServerView, question string, again 
 
 func (s *Server) answer(ctx context.Context, server string, c *conversation, lt *liveTurn, srv ask.Server, history []ask.Exchange) {
 	defer lt.cancel()
-	a, err := s.d.Ask(ctx, srv, lt.question, history, func(e ask.Event) {
+	progress := func(e ask.Event) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if len(lt.events) >= maxEvents && e.Tool == "" {
@@ -387,11 +487,19 @@ func (s *Server) answer(ctx context.Context, server string, c *conversation, lt 
 		lt.events = append(lt.events, e)
 		close(lt.changed)
 		lt.changed = make(chan struct{})
-	})
+	}
+	var a ask.Answer
+	var err error
+	if lt.summary != nil {
+		a, err = s.d.Summarize(ctx, *lt.summary, history, progress)
+		a.Titles = lt.titles // a write-up cites what the answers cited
+	} else {
+		a, err = s.d.Ask(ctx, srv, lt.question, history, progress)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	defer close(lt.done)
-	ex := exchange{Exchange: ask.Exchange{Question: lt.question}}
+	ex := exchange{Exchange: ask.Exchange{Question: lt.question}, ID: lt.id, Summary: lt.summary}
 	text := ""
 	for _, e := range lt.events {
 		if e.Tool != "" {
@@ -407,12 +515,16 @@ func (s *Server) answer(ctx context.Context, server string, c *conversation, lt 
 	switch {
 	case err == nil:
 		ex.Took, ex.Turns = a.Took.Round(time.Second).String(), a.Turns
-		s.fill(&ex, server, a.Text, a.Titles)
+		fill(&ex, server, a.Text, a.Titles)
 	case errors.Is(err, ask.ErrStopped):
 		ex.Stopped = true
-		s.fill(&ex, server, strings.TrimSpace(text), nil) // what there was of the answer
+		fill(&ex, server, strings.TrimSpace(text), nil) // what there was of the answer
 	default:
-		s.d.Logf("ask %s: %v", srv.URL, err)
+		if lt.summary != nil {
+			s.d.Logf("summarize %s: %v", srv.URL, err)
+		} else {
+			s.d.Logf("ask %s: %v", srv.URL, err)
+		}
 		ex.Err = err.Error()
 	}
 	// The record keeps every question, also one whose conversation was
@@ -434,6 +546,7 @@ func (s *Server) answer(ctx context.Context, server string, c *conversation, lt 
 // came of it, run what claude reported.
 func logEntry(server string, lt *liveTurn, ex exchange, run ask.Answer) asklog.Entry {
 	e := asklog.Entry{
+		ID: lt.id, Conversation: lt.conv, Replaces: lt.replaces,
 		Time: lt.started, Server: server, KB: lt.kb, Context: lt.context, Question: lt.question, Answer: ex.Answer,
 		Outcome: asklog.Answered, Error: ex.Err, Titles: run.Titles,
 		Turns: run.Turns, DurationMS: run.Took.Milliseconds(),
@@ -446,6 +559,9 @@ func logEntry(server string, lt *liveTurn, ex exchange, run ask.Answer) asklog.E
 	for _, m := range run.PerModel {
 		e.PerModel = append(e.PerModel, asklog.ModelUse{Model: m.Model, InputTokens: m.Input, OutputTokens: m.Output,
 			CacheReadTokens: m.CacheRead, CacheWriteTokens: m.CacheWrite, CostUSD: m.Cost})
+	}
+	if ex.Summary != nil {
+		e.Kind, e.Style = asklog.KindSummary, ex.Summary.Style
 	}
 	switch {
 	case ex.Stopped:
@@ -468,7 +584,7 @@ func logEntry(server string, lt *liveTurn, ex exchange, run ask.Answer) asklog.E
 
 // fill renders an answer and lists the memories it cites, each linked to
 // its page on the server.
-func (s *Server) fill(ex *exchange, server, text string, titles map[string]string) {
+func fill(ex *exchange, server, text string, titles map[string]string) {
 	if text == "" {
 		return
 	}

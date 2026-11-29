@@ -354,18 +354,29 @@ const SystemPrompt = `You answer questions about one knowledge base, served by t
 // the MCP configuration file at mcpConfig and nothing else attached, as o
 // says. The isolation flags are not configurable.
 func Args(mcpConfig, prompt string, o Options) []string {
-	turns := o.turns()
+	return args(SystemPrompt, mcpConfig, prompt, o)
+}
+
+// SummaryArgs is the command line that writes a conversation up: isolated
+// as Args is, and with no MCP server either, so claude has no tools at all.
+func SummaryArgs(prompt string, o Options) []string {
+	return args(SummarySystemPrompt, "", prompt, o)
+}
+
+func args(system, mcpConfig, prompt string, o Options) []string {
 	args := []string{
 		"-p", "--output-format", "stream-json", "--verbose", // one JSON event per line, as claude works
 		"--include-partial-messages", // the answer's text as it is written
 		"--setting-sources", "",      // no user or project settings: no plugins, hooks or MCP servers from them
-		"--strict-mcp-config", "--mcp-config", mcpConfig,
+		"--strict-mcp-config",      // no MCP servers but the one named next, if any
 		"--disable-slash-commands", // no skills or commands
 		"--tools", "",              // no built-in tools
-		"--allowedTools", "mcp__memors__*",
 		"--no-session-persistence",
-		"--max-turns", strconv.Itoa(turns),
-		"--system-prompt", SystemPrompt,
+		"--max-turns", strconv.Itoa(o.turns()),
+		"--system-prompt", system,
+	}
+	if mcpConfig != "" {
+		args = append(args, "--mcp-config", mcpConfig, "--allowedTools", "mcp__memors__*")
 	}
 	if o.Model != "" {
 		args = append(args, "--model", o.Model)
@@ -394,6 +405,74 @@ func Prompt(question string, history []Exchange) string {
 	}
 	b.WriteString("The question to answer now:\n")
 	b.WriteString(question)
+	return b.String()
+}
+
+// The ways a conversation is written up.
+const (
+	Compact = "compact" // a recap to carry on from, as Claude Code's /compact writes
+	Article = "article" // a piece with a thesis, and the proof for it
+)
+
+// MaxSummaryDetails bounds what the reader asks of a write-up, in bytes.
+const MaxSummaryDetails = 2000
+
+// Summary is how to write a conversation up.
+type Summary struct {
+	Style   string // Compact or Article; anything else is Compact
+	Details string // what the reader wants of it: purpose, audience, ...
+}
+
+// Normal is s with a known style, and its details trimmed and bounded.
+func (s Summary) Normal() Summary {
+	if s.Style != Article {
+		s.Style = Compact
+	}
+	s.Details = strings.TrimSpace(s.Details)
+	if len(s.Details) > MaxSummaryDetails {
+		s.Details = strings.TrimSpace(strings.ToValidUTF8(s.Details[:MaxSummaryDetails], ""))
+	}
+	return s
+}
+
+// SummarySystemPrompt tells claude what a write-up is.
+const SummarySystemPrompt = `You write up one conversation between a person and an assistant that answered from a knowledge base. ` +
+	`The conversation is given to you whole, and you have no tools. Use only what the conversation says: add no facts of your own, ` +
+	`and where it leaves something open or unsupported, say so plainly. ` +
+	`Keep the memo:// addresses the answers cite: give each, exactly as written, after the statement it supports, so the reader can open it. ` +
+	`Write Markdown. Give the write-up only: no preamble, and no remarks about the task.`
+
+const compactBrief = `Write a summary of this conversation that someone could carry on from without reading it. ` +
+	`Keep it compact and concrete, under these headings, leaving out one that would be empty: ` +
+	`"What was asked" (the questions and what the person was after), ` +
+	`"What was found" (the facts and answers that matter, as a list, each with its memo:// address), ` +
+	`"Conclusions" (what follows from them), and ` +
+	`"Still open" (what the knowledge base had nothing on, and the questions left unanswered).`
+
+const articleBrief = `Write an article from this conversation. Give it a title. ` +
+	`Open with the thesis: the one claim the conversation supports best, stated in a sentence or two. ` +
+	`Then prove it: build the argument step by step from what the answers established, each step with the memo:// address of its evidence, ` +
+	`and say where the evidence is thin or missing. End with a short conclusion that returns to the thesis. ` +
+	`Write connected prose for a reader who has not seen the conversation; do not retell who asked what.`
+
+// SummaryPrompt asks for the conversation in history to be written up as
+// sum says.
+func SummaryPrompt(sum Summary, history []Exchange) string {
+	sum = sum.Normal()
+	var b strings.Builder
+	b.WriteString("The conversation:\n\n")
+	for _, e := range history {
+		fmt.Fprintf(&b, "Q: %s\nA: %s\n\n", strings.TrimSpace(e.Question), strings.TrimSpace(e.Answer))
+	}
+	if sum.Style == Article {
+		b.WriteString(articleBrief)
+	} else {
+		b.WriteString(compactBrief)
+	}
+	if sum.Details != "" {
+		b.WriteString("\n\nWhat the reader asks of it (purpose, audience and the like); follow this where it differs from the above:\n")
+		b.WriteString(sum.Details)
+	}
 	return b.String()
 }
 
@@ -432,14 +511,7 @@ type Runner struct {
 // into a private temporary directory that is also claude's working
 // directory, and is removed afterwards.
 func (r *Runner) Ask(ctx context.Context, srv Server, question string, history []Exchange, progress func(Event)) (Answer, error) {
-	var o Options
-	if r.Options != nil {
-		var err error
-		if o, err = r.Options(); err != nil {
-			return Answer{}, err
-		}
-	}
-	bin, err := Binary(o.Binary)
+	o, bin, err := r.prepare()
 	if err != nil {
 		return Answer{}, err
 	}
@@ -447,19 +519,60 @@ func (r *Runner) Ask(ctx context.Context, srv Server, question string, history [
 	if err != nil {
 		return Answer{}, err
 	}
+	return r.run(ctx, o, bin, "ask "+srv.URL, cfg, func(cfgPath string) []string {
+		return Args(cfgPath, Prompt(question, history), o)
+	}, progress)
+}
+
+// Summarize writes the conversation in history up as sum says, the way Ask
+// answers a question, but from the conversation alone: claude gets no MCP
+// server, so the knowledge base is not read again.
+func (r *Runner) Summarize(ctx context.Context, sum Summary, history []Exchange, progress func(Event)) (Answer, error) {
+	if len(history) == 0 {
+		return Answer{}, errors.New("there is nothing to summarize yet")
+	}
+	o, bin, err := r.prepare()
+	if err != nil {
+		return Answer{}, err
+	}
+	return r.run(ctx, o, bin, "summarize ("+sum.Normal().Style+")", nil, func(string) []string {
+		return SummaryArgs(SummaryPrompt(sum, history), o)
+	}, progress)
+}
+
+// prepare reads the options and finds claude.
+func (r *Runner) prepare() (Options, string, error) {
+	var o Options
+	if r.Options != nil {
+		var err error
+		if o, err = r.Options(); err != nil {
+			return Options{}, "", err
+		}
+	}
+	bin, err := Binary(o.Binary)
+	return o, bin, err
+}
+
+// run runs claude with the command line args builds, in a private temporary
+// directory holding the MCP configuration cfg (when there is one), whose
+// path args is given. what names the run in the log.
+func (r *Runner) run(ctx context.Context, o Options, bin, what string, cfg []byte, args func(cfgPath string) []string, progress func(Event)) (Answer, error) {
 	dir, err := os.MkdirTemp("", "memors-ask-")
 	if err != nil {
 		return Answer{}, err
 	}
 	defer os.RemoveAll(dir)
-	cfgPath := filepath.Join(dir, "mcp.json")
-	if err := os.WriteFile(cfgPath, cfg, 0o600); err != nil {
-		return Answer{}, err
+	cfgPath := ""
+	if cfg != nil {
+		cfgPath = filepath.Join(dir, "mcp.json")
+		if err := os.WriteFile(cfgPath, cfg, 0o600); err != nil {
+			return Answer{}, err
+		}
 	}
 	parent := ctx
 	ctx, cancel := context.WithTimeout(ctx, o.timeout())
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, Args(cfgPath, Prompt(question, history), o)...)
+	cmd := exec.CommandContext(ctx, bin, args(cfgPath)...)
 	cmd.Dir = dir
 	base := r.Env
 	if base == nil {
@@ -483,7 +596,7 @@ func (r *Runner) Ask(ctx context.Context, srv Server, question string, history [
 	}
 	took := time.Since(started)
 	if r.Logf != nil {
-		r.Logf("ask %s: claude took %s (exit %v; sign-in %s, model %s)", srv.URL, took.Round(time.Millisecond), runErr, orDefault(o.Auth), orDefault(o.Model))
+		r.Logf("%s: claude took %s (exit %v; sign-in %s, model %s)", what, took.Round(time.Millisecond), runErr, orDefault(o.Auth), orDefault(o.Model))
 	}
 	run := Answer{
 		Turns: res.Turns, Usage: res.Usage, Models: res.models(), PerModel: res.perModel(), Took: took,

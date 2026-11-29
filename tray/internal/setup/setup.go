@@ -97,6 +97,9 @@ type Deps struct {
 	// it. Nil disables the Ask page.
 	Ask        func(ctx context.Context, srv ask.Server, question string, history []ask.Exchange, progress func(ask.Event)) (ask.Answer, error)
 	FindClaude func(configured string) (string, error)
+	// Summarize writes a conversation up (*ask.Runner); nil leaves the
+	// Ask page without its Summarize button.
+	Summarize func(ctx context.Context, sum ask.Summary, history []ask.Exchange, progress func(ask.Event)) (ask.Answer, error)
 	// OpenMemo shows a server's page at path (such as /doc/12) in that
 	// server's window: a memory an answer cites.
 	OpenMemo func(server, path string)
@@ -216,9 +219,11 @@ func (s *Server) Handler() http.Handler {
 	app.HandleFunc("GET /ask", s.askPage)
 	app.HandleFunc("POST /ask", s.askQuestion)
 	app.HandleFunc("POST /ask/retry", s.askRetry)
+	app.HandleFunc("POST /ask/summary", s.askSummary)
 	app.HandleFunc("POST /ask/stop", s.askStop)
 	app.HandleFunc("GET /ask/open", s.askOpen)
 	app.HandleFunc("POST /ask/clear", s.askClear)
+	app.HandleFunc("POST /ask/resume", s.askResume)
 	app.HandleFunc("POST /ask/copy", s.askCopy)
 	app.HandleFunc("GET /ask/log", s.askLogPage)
 	app.HandleFunc("POST /ask/log/clear", s.askLogClear)

@@ -32,6 +32,29 @@ type fakeAsker struct {
 	events  []ask.Event
 	answer  string
 	err     error
+	// What Summarize was asked: how, and of which exchanges.
+	sums    []ask.Summary
+	summed  [][]ask.Exchange
+	summary string
+}
+
+func (f *fakeAsker) Summarize(ctx context.Context, sum ask.Summary, h []ask.Exchange, progress func(ask.Event)) (ask.Answer, error) {
+	f.mu.Lock()
+	f.sums, f.summed = append(f.sums, sum), append(f.summed, h)
+	gate, err := f.gate, f.err
+	f.mu.Unlock()
+	progress(ask.Event{Text: "# Draft"})
+	if gate != nil {
+		select {
+		case <-gate:
+		case <-ctx.Done():
+			return ask.Answer{}, ask.ErrStopped
+		}
+	}
+	if err != nil {
+		return ask.Answer{}, err
+	}
+	return ask.Answer{Text: f.summary, Turns: 1, Took: 2 * time.Second, Cost: 0.02, CostKnown: true, StopReason: "success", Model: "haiku"}, nil
 }
 
 func (f *fakeAsker) Ask(ctx context.Context, srv ask.Server, q string, h []ask.Exchange, progress func(ask.Event)) (ask.Answer, error) {
@@ -67,7 +90,9 @@ func askHarness(t *testing.T) (*harness, *fakeAsker) {
 	h := newHarness(t)
 	h.servers = map[string]menu.ServerView{connectServer: {Key: connectServer, KB: "work", URL: connectServer, Auth: "token", TokenFile: "/tok", State: menu.Running}}
 	f := &fakeAsker{answer: "**Forty-two.**\n\nSee memo://doc/1 and memo://nowhere/9.", events: []ask.Event{{Text: "Let me <look>."}, {Tool: "search", Detail: "the <answer>"}, {Text: "Forty"}}}
+	f.summary = "# The answer\n\nIt is forty-two (memo://doc/1)."
 	h.s.d.Ask = f.Ask
+	h.s.d.Summarize = f.Summarize
 	h.s.d.FindClaude = func(string) (string, error) { return "/opt/fake/claude", nil }
 	h.s.d.OpenMemo = func(server, path string) {
 		h.mu.Lock()
@@ -169,7 +194,7 @@ func TestAskConversation(t *testing.T) {
 	f.mu.Unlock()
 	open := `href="/ask/open?server=` + url.QueryEscape(connectServer) + `&amp;uri=memo%3A%2F%2Fdoc%2F1"`
 	lacks(t, "answered page", body, `Forty</div>`+"\n"+`<i class="end"></i></div>`, "<p><strong>Forty-two.</strong></p>", `<a `+open+`>memo://doc/1</a>`, "memo://nowhere/9.",
-		open+` title="memo://doc/1 · open in the knowledge base window">The &lt;big&gt; answer</a>`, "4s · 3 steps", "Ask a follow-up…", "Copy answer", "Ask again", "Clear conversation", `name="question"`, "</body></html>")
+		open+` title="memo://doc/1 · open in the knowledge base window">The &lt;big&gt; answer</a>`, "4s · 3 steps", "Ask a follow-up…", "Copy answer", "Ask again", "New conversation", `name="question"`, "</body></html>")
 	if strings.Count(body, "</article>") != 1 || strings.Contains(body, "nowhere%2F9") {
 		t.Errorf("answered page:\n%s", body)
 	}
@@ -251,6 +276,116 @@ func TestAskStopAndRetry(t *testing.T) {
 	_, body = h.get(h.s.Origin() + askPage())
 	if strings.Contains(body, "Another?") || strings.Contains(body, "/ask/stop") {
 		t.Errorf("after clearing a running question:\n%s", body)
+	}
+}
+
+// The conversation is written up from a popup: as a compact summary or as
+// an article, with what the reader asks of it.
+func TestAskSummary(t *testing.T) {
+	h, f := askHarness(t)
+	body := h.enter(askPage())
+	if strings.Contains(body, "/ask/summary") {
+		t.Error("an empty conversation offers a summary")
+	}
+	// Nothing to write up: nothing happens.
+	if _, body = h.post("/ask/summary", askForm("style", "article")); len(f.sums) != 0 || !strings.Contains(body, "Ask about work…") {
+		t.Errorf("summarized nothing: %+v", f.sums)
+	}
+	body = h.follow("/ask", askForm("question", "What is the answer?")).rest()
+	lacks(t, "the popup", body, `<details class="pop"><summary`, "Summarize…", `action="/ask/summary"`,
+		`name="style" value="compact" checked`, `name="style" value="article"`, `name="details"`, "Purpose, target audience", ">Cancel</a>")
+	if strings.Contains(body, "<script") {
+		t.Error("the popup needs a script")
+	}
+
+	// An article, with details: the page follows it as it follows an answer.
+	f.mu.Lock()
+	f.gate = make(chan struct{})
+	f.mu.Unlock()
+	page := h.follow("/ask/summary", askForm("style", "article", "details", "  For the <board>.  "))
+	body = page.until("# Draft")
+	lacks(t, "summary in the making", body, `<div class="q">Write this conversation up as an article.`+"\n\n"+`For the &lt;board&gt;.</div>`,
+		"Writing up the conversation…", "Reading the conversation", `action="/ask/stop"`)
+	if strings.Contains(body, "/ask/summary") || strings.Contains(body, "Asking Claude Code") {
+		t.Errorf("summary in the making:\n%s", body)
+	}
+	close(f.gate)
+	body = page.rest()
+	f.mu.Lock()
+	f.gate = nil
+	if len(f.sums) != 1 || f.sums[0] != (ask.Summary{Style: ask.Article, Details: "For the <board>."}) ||
+		len(f.summed[0]) != 1 || f.summed[0][0].Question != "What is the answer?" || len(f.asked) != 1 {
+		t.Errorf("summarized %+v of %+v, asked %q", f.sums, f.summed, f.asked)
+	}
+	f.mu.Unlock()
+	// The write-up names its sources as the answers did.
+	lacks(t, "summary", body, `<h1>The answer</h1>`, `title="memo://doc/1 · open in the knowledge base window">The &lt;big&gt; answer</a>`,
+		"2s · 1 step ·", "$0.02", "Copy summary", "Summarize again", "Summarize…")
+	if strings.Count(body, "Ask again") != 0 {
+		t.Error("a summary is asked again as a question")
+	}
+
+	// Summarize again replaces it; an unknown style is the compact one, and
+	// an earlier write-up is not written up again.
+	h.follow("/ask/retry", askForm()).rest()
+	body = h.follow("/ask/summary", askForm("style", "poem")).rest()
+	lacks(t, "second summary", body, `<div class="q">Summarize this conversation.</div>`)
+	f.mu.Lock()
+	if len(f.sums) != 3 || f.sums[1].Style != ask.Article || f.sums[1].Details != "For the <board>." || f.sums[2] != (ask.Summary{Style: ask.Compact}) ||
+		len(f.summed[1]) != 1 || len(f.summed[2]) != 1 {
+		t.Errorf("summarized %+v of %+v", f.sums, f.summed)
+	}
+	f.mu.Unlock()
+	if strings.Count(body, `<article class="turn`) != 3 {
+		t.Errorf("the conversation after two summaries:\n%s", body)
+	}
+	// A follow-up question has the write-ups in its context.
+	h.follow("/ask", askForm("question", "Shorter?")).rest()
+	f.mu.Lock()
+	if last := f.history[len(f.history)-1]; len(last) != 3 || !strings.HasPrefix(last[1].Question, "Write this conversation up as an article.") || !strings.HasPrefix(last[1].Answer, "# The answer") {
+		t.Errorf("follow-up context = %+v", last)
+	}
+	f.mu.Unlock()
+	_, body = h.post("/ask/copy", askForm("n", "2"))
+	if len(h.copied) != 1 || !strings.HasPrefix(h.copied[0], "# The answer") || strings.Count(body, "Copied ✓") != 1 {
+		t.Errorf("copied %q", h.copied)
+	}
+
+	// The history records a write-up as what it is.
+	entries, err := h.s.asklog.Entries()
+	if err != nil || len(entries) != 5 {
+		t.Fatalf("recorded %d entries, %v", len(entries), err)
+	}
+	if e := entries[1]; e.Kind != asklog.KindSummary || e.Style != ask.Article || e.Context != 1 || e.CostUSD == nil || *e.CostUSD != 0.02 ||
+		!strings.HasPrefix(e.Question, "Write this conversation up") || !strings.HasPrefix(e.Answer, "# The answer") || len(e.Titles) != 1 {
+		t.Errorf("summary entry = %+v", e)
+	}
+	if entries[0].Kind != "" || entries[4].Kind != "" {
+		t.Errorf("questions recorded as summaries: %+v", entries)
+	}
+	_, body = h.get(h.s.Origin() + "/ask/log")
+	lacks(t, "the history", body, "<dt>Summary</dt><dd>article, of 1 answer</dd>", "<dt>Summary</dt><dd>compact, of 1 answer</dd>")
+
+	// A summary that fails says why, and can be tried again; one that is
+	// stopped keeps what there was.
+	f.mu.Lock()
+	f.err = errors.New("claude: out of budget")
+	f.mu.Unlock()
+	body = h.follow("/ask/summary", askForm()).rest()
+	lacks(t, "failed summary", body, "<b>No answer.</b> claude: out of budget", "Try again")
+	f.mu.Lock()
+	f.err, f.gate = nil, make(chan struct{})
+	f.mu.Unlock()
+	page = h.follow("/ask/retry", askForm())
+	page.until("# Draft")
+	_, body = h.post("/ask/stop", askForm())
+	lacks(t, "stopped summary", body, "Stopped before the summary was finished.", "<h1>Draft</h1>", "Try again")
+	page.rest()
+
+	// Without a summarizer the page has no button.
+	h.s.d.Summarize = nil
+	if _, body = h.get(h.s.Origin() + askPage()); strings.Contains(body, "/ask/summary") {
+		t.Error("a page that cannot summarize offers to")
 	}
 }
 

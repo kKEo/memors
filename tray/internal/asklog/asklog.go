@@ -14,6 +14,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 )
@@ -25,6 +26,10 @@ const (
 	Stopped  = "stopped" // stopped from the window; Answer is what there was
 )
 
+// KindSummary marks an entry that is a write-up of a conversation, not a
+// question to the knowledge base.
+const KindSummary = "summary"
+
 // Entry is one question and what came of it.
 type Entry struct {
 	ID   string    `json:"id"`
@@ -33,8 +38,19 @@ type Entry struct {
 	// knowledge base it serves.
 	Server string `json:"server"`
 	KB     string `json:"kb"`
+	// Conversation is the Ask window conversation the question belongs
+	// to; empty in records written before conversations were kept.
+	Conversation string `json:"conversation,omitempty"`
+	// Replaces is the entry this one was asked again in place of (Ask
+	// again, Try again, Summarize again).
+	Replaces string `json:"replaces,omitempty"`
 	// Context is how many earlier exchanges the question was asked with.
-	Context  int    `json:"context,omitempty"`
+	Context int `json:"context,omitempty"`
+	// Kind is KindSummary for a write-up of the conversation, whose Style
+	// is how it was written (compact or article), Context the answers it
+	// covers and Question what the window showed for it.
+	Kind     string `json:"kind,omitempty"`
+	Style    string `json:"style,omitempty"`
 	Question string `json:"question"`
 	Answer   string `json:"answer,omitempty"` // markdown, as claude wrote it
 	Outcome  string `json:"outcome"`
@@ -111,10 +127,15 @@ func Open(homeDir string) *Log { return &Log{path: Path(homeDir), max: MaxBytes}
 // Path is the file.
 func (l *Log) Path() string { return l.path }
 
+// NewID makes an ID for an entry, or a conversation, begun at t.
+func NewID(t time.Time) string {
+	return t.UTC().Format("20060102T150405") + "-" + rand.Text()[:6]
+}
+
 // Append adds e, giving it an ID when it has none.
 func (l *Log) Append(e Entry) error {
 	if e.ID == "" {
-		e.ID = e.Time.UTC().Format("20060102T150405") + "-" + rand.Text()[:6]
+		e.ID = NewID(e.Time)
 	}
 	line, err := json.Marshal(e)
 	if err != nil {
@@ -213,4 +234,63 @@ func (l *Log) Clear() error {
 		return err
 	}
 	return nil
+}
+
+// Conversation is the entries of one Ask window conversation, oldest
+// first, without those asked again in place of.
+type Conversation struct {
+	ID         string // the entries' Conversation; made up for older records
+	Server, KB string // of its first entry
+	Entries    []Entry
+}
+
+// Last is when the conversation was last asked something.
+func (c Conversation) Last() time.Time { return c.Entries[len(c.Entries)-1].Time }
+
+// Conversations groups entries, oldest first as Entries returns them,
+// into conversations, the one asked something most recently first.
+// Entries from before conversations were kept are grouped by guess: per
+// server, a question asked without context begins one, and a follow-up or
+// a write-up carries on the one before.
+func Conversations(entries []Entry) []Conversation {
+	replaced := map[string]bool{}
+	for _, e := range entries {
+		if e.Replaces != "" {
+			replaced[e.Replaces] = true
+		}
+	}
+	var out []*Conversation
+	byID := map[string]*Conversation{}
+	legacy := map[string]*Conversation{} // the open guessed one, by server
+	for _, e := range entries {
+		if replaced[e.ID] {
+			continue
+		}
+		var c *Conversation
+		switch {
+		case e.Conversation != "":
+			c = byID[e.Conversation]
+			if c == nil {
+				c = &Conversation{ID: e.Conversation, Server: e.Server, KB: e.KB}
+				byID[e.Conversation] = c
+				out = append(out, c)
+			}
+		case e.Context > 0 || e.Kind == KindSummary:
+			c = legacy[e.Server]
+		}
+		if c == nil {
+			id := "legacy-" + e.ID
+			c = &Conversation{ID: id, Server: e.Server, KB: e.KB}
+			byID[id] = c
+			legacy[e.Server] = c
+			out = append(out, c)
+		}
+		c.Entries = append(c.Entries, e)
+	}
+	res := make([]Conversation, len(out))
+	for i, c := range out {
+		res[i] = *c
+	}
+	slices.SortStableFunc(res, func(a, b Conversation) int { return b.Last().Compare(a.Last()) })
+	return res
 }

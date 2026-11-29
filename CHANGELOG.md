@@ -5,6 +5,20 @@ All notable changes. Tags follow semantic versioning; each tag has an eval repor
 
 ## [Unreleased]
 
+- **MemoRS Tray**: the Ask window has a pane on the left listing the conversations held with
+  its knowledge base, newest first, each with the summaries and articles written of it. A click
+  brings a conversation back to carry on, or goes to one of its write-ups. **Clear
+  conversation** is now **New conversation**: the one before stays in the list. The Ask
+  history records each question's `conversation`, and `replaces` for one asked again; older
+  records are grouped by guess.
+- **MemoRS Tray**: **Summarize…** under the question box of the Ask window writes the
+  conversation up. A popup offers two forms, a **Summary** (a compact recap to carry on from:
+  what was asked, what was found, what is still open) and an **Article** (a thesis, and the
+  proof for it from the answers), and takes optional details such as the purpose and the
+  target audience. The write-up arrives in the conversation like an answer, keeps the
+  `memo://` sources of the answers it draws on, and can be copied or written again. It is one
+  Claude Code run over the conversation alone, with no tools and no knowledge base attached,
+  and is recorded in the Ask history with `kind: "summary"`.
 - **MemoRS Tray**: Settings is now three tabs, **General**, **Servers** and **Ask**, with one
   **Save** for all of them. The options most people never change (the memors-mcp and Claude
   Code locations, the limits on one question, both environment fields, the Web Inspector) are
