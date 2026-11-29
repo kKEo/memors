@@ -207,7 +207,10 @@ func logFacts(e asklog.Entry) []fact {
 		add("Outcome", "answered")
 	}
 	add("Claude's end", e.StopReason)
+	add("Asked of it", e.Details)
 	switch {
+	case e.Kind == asklog.KindSummary && e.Revised:
+		add("Summary", e.Style+", of "+plural(e.Context, "answer")+", revising the one before")
 	case e.Kind == asklog.KindSummary:
 		add("Summary", e.Style+", of "+plural(e.Context, "answer"))
 	case e.Context > 0:

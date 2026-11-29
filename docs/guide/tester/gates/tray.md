@@ -96,9 +96,15 @@ The Summarize popup, in an Ask window with Claude Code installed:
 3. Choose **Article**, type a target audience in **Details** and press ⌘↩ (or **Summarize**):
    the request shows as the newest turn with the details under it, the text arrives as it is
    written, and the result has a title, the answers' **Sources**, a cost, **Copy summary**
-   and **Summarize again**.
+   and **Regenerate…**.
 4. **Summarize…** again with **Summary**: a second write-up with the headings of the compact
    form. **History…** lists both, each with a **Summary** line in its details.
+5. **Regenerate…** on it: the popup has **Summary** chosen, **Revise this one** chosen and the
+   details from step 4 in **Instructions**. Change them to *Make it shorter* and
+   **Regenerate**: the turn reads *Revise the write-up, as a summary.* with the instruction,
+   takes the place of the old write-up and is shorter. **History…** shows *revising the one
+   before* and **Asked of it**.
+6. **Regenerate…** with **Write it anew** and **Article**: a fresh article in its place.
 
 The conversations pane, in an Ask window with Claude Code installed:
 

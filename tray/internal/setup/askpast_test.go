@@ -46,7 +46,7 @@ func TestAskPastConversations(t *testing.T) {
 	// a follow-up carries it on.
 	_, body = h.post("/ask/resume", askForm("conversation", first))
 	lacks(t, "the resumed conversation", body, `<div class="q">What is the answer?`+"\nIn detail.</div>", `<div class="q">And why?</div>`,
-		"Summarize this conversation.", "Copy summary", "Summarize again", "$0.0125", "1 lookup in the knowledge base")
+		"Summarize this conversation.", "Copy summary", "Regenerate…", "$0.0125", "1 lookup in the knowledge base")
 	if strings.Contains(body, `<div class="q">Something else?</div>`) {
 		t.Error("the conversation it took the place of is still shown")
 	}

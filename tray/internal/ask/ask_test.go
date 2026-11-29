@@ -336,6 +336,19 @@ func TestSummaryPrompt(t *testing.T) {
 	if strings.Contains(article, `"Still open"`) {
 		t.Errorf("article prompt:\n%s", article)
 	}
+	// A revision carries the earlier write-up and says how to change it.
+	revise := SummaryPrompt(Summary{Style: Article, Details: "Shorter.", Revise: true, Previous: "  # Old\n\nThe old one.  "}, history)
+	for _, want := range []string{"Q: what?", "thesis", "Revise that write-up", "<<<\n# Old\n\nThe old one.\n>>>", "How the reader wants it revised", "\nShorter."} {
+		if !strings.Contains(revise, want) {
+			t.Errorf("revision prompt lacks %q:\n%s", want, revise)
+		}
+	}
+	if plain := SummaryPrompt(Summary{Revise: true, Previous: "# Old"}, history); !strings.Contains(plain, "clearer and tighter") || strings.Contains(plain, "How the reader") {
+		t.Errorf("revision without instructions:\n%s", plain)
+	}
+	if got := (Summary{Previous: "# Old"}).Normal(); got.Previous != "" {
+		t.Errorf("an earlier write-up is kept without Revise: %+v", got)
+	}
 	// An unknown style is the compact one; long details are cut at a rune.
 	if got := (Summary{Style: "poem", Details: strings.Repeat("ż", MaxSummaryDetails)}).Normal(); got.Style != Compact || len(got.Details) != MaxSummaryDetails {
 		t.Errorf("normal = %s, %d bytes of details", got.Style, len(got.Details))

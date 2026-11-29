@@ -421,6 +421,10 @@ const MaxSummaryDetails = 2000
 type Summary struct {
 	Style   string // Compact or Article; anything else is Compact
 	Details string // what the reader wants of it: purpose, audience, ...
+	// Revise asks for an earlier write-up, Previous, to be revised as
+	// Details says rather than written anew; Previous is ignored without it.
+	Revise   bool
+	Previous string
 }
 
 // Normal is s with a known style, and its details trimmed and bounded.
@@ -431,6 +435,10 @@ func (s Summary) Normal() Summary {
 	s.Details = strings.TrimSpace(s.Details)
 	if len(s.Details) > MaxSummaryDetails {
 		s.Details = strings.TrimSpace(strings.ToValidUTF8(s.Details[:MaxSummaryDetails], ""))
+	}
+	s.Previous = strings.TrimSpace(s.Previous)
+	if !s.Revise {
+		s.Previous = ""
 	}
 	return s
 }
@@ -468,6 +476,19 @@ func SummaryPrompt(sum Summary, history []Exchange) string {
 		b.WriteString(articleBrief)
 	} else {
 		b.WriteString(compactBrief)
+	}
+	if sum.Previous != "" {
+		b.WriteString("\n\nYou wrote this up before. Revise that write-up rather than starting again: keep what is not asked to change, " +
+			"and correct anything in it the conversation does not support. The earlier write-up:\n\n<<<\n")
+		b.WriteString(sum.Previous)
+		b.WriteString("\n>>>")
+		if sum.Details != "" {
+			b.WriteString("\n\nHow the reader wants it revised; follow this where it differs from the above:\n")
+			b.WriteString(sum.Details)
+		} else {
+			b.WriteString("\n\nThe reader asks for nothing in particular: make it clearer and tighter.")
+		}
+		return b.String()
 	}
 	if sum.Details != "" {
 		b.WriteString("\n\nWhat the reader asks of it (purpose, audience and the like); follow this where it differs from the above:\n")

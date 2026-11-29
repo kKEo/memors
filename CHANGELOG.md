@@ -5,6 +5,11 @@ All notable changes. Tags follow semantic versioning; each tag has an eval repor
 
 ## [Unreleased]
 
+- **MemoRS Tray**: **Regenerate…** on the newest summary or article of an Ask conversation
+  replaces **Summarize again**. Its popup is filled in with the form and instructions the
+  write-up was made with, and by default revises the write-up (Claude Code gets it and the new
+  instructions) instead of writing it anew; **Write it anew** is the other choice. The Ask
+  history records `details` and `revised` for write-ups.
 - **MemoRS Tray**: the Ask window has a pane on the left listing the conversations held with
   its knowledge base, newest first, each with the summaries and articles written of it. A click
   brings a conversation back to carry on, or goes to one of its write-ups. **Clear

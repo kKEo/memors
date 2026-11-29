@@ -76,7 +76,12 @@ func (e exchange) Summarizable() bool { return e.Answered() && e.Summary == nil 
 // when a write-up was asked for.
 func summaryRequest(sum ask.Summary) string {
 	text := "Summarize this conversation."
-	if sum.Style == ask.Article {
+	switch {
+	case sum.Previous != "" && sum.Style == ask.Article:
+		text = "Revise the write-up, as an article."
+	case sum.Previous != "":
+		text = "Revise the write-up, as a summary."
+	case sum.Style == ask.Article:
 		text = "Write this conversation up as an article."
 	}
 	if sum.Details != "" {
@@ -401,9 +406,27 @@ func (s *Server) askSummary(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, askURL(server), http.StatusSeeOther)
 }
 
+// askRegenerate writes the newest write-up again, in place of it, in the
+// style and with the instructions the popup gave: by revising it, or anew.
+func (s *Server) askRegenerate(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad form", http.StatusBadRequest)
+		return
+	}
+	server := r.PostForm.Get("server")
+	if v, ok := s.askFor(server); ok && s.d.Summarize != nil {
+		sum := ask.Summary{Style: r.PostForm.Get("style"), Details: r.PostForm.Get("details"), Revise: r.PostForm.Get("from") != "conversation"}
+		s.begin(server, v, "", &sum, true)
+	}
+	http.Redirect(w, r, askURL(server), http.StatusSeeOther)
+}
+
 // begin starts a question, unless one is being answered. With sum it is a
 // write-up of the conversation so far instead. With again it is the newest
-// exchange's question or write-up, which it replaces.
+// exchange's question or write-up, which it replaces; with again and sum
+// too, the newest exchange is a write-up that sum writes again, revising
+// it when sum.Revise says so.
 func (s *Server) begin(server string, v menu.ServerView, question string, sum *ask.Summary, again bool) {
 	s.mu.Lock()
 	c := s.conv(server)
@@ -418,11 +441,23 @@ func (s *Server) begin(server string, v menu.ServerView, question string, sum *a
 			return
 		}
 		last = c.history[len(c.history)-1]
-		if last.Summary != nil && s.d.Summarize == nil {
+		if (last.Summary != nil || sum != nil) && s.d.Summarize == nil || sum != nil && last.Summary == nil {
 			s.mu.Unlock()
 			return
 		}
-		question, sum = last.Question, last.Summary
+		if sum == nil {
+			question, sum = last.Question, last.Summary
+		} else {
+			fresh := sum.Normal()
+			fresh.Previous = ""
+			if fresh.Revise && last.Answered() {
+				fresh.Previous = last.Answer
+			} else if fresh.Revise && last.Summary.Previous != "" {
+				fresh.Previous = last.Summary.Previous // what the failed revision was to revise
+			}
+			fresh.Revise = fresh.Previous != ""
+			sum = &fresh
+		}
 		c.history = c.history[:len(c.history)-1]
 	}
 	if sum != nil {
@@ -561,7 +596,7 @@ func logEntry(server string, lt *liveTurn, ex exchange, run ask.Answer) asklog.E
 			CacheReadTokens: m.CacheRead, CacheWriteTokens: m.CacheWrite, CostUSD: m.Cost})
 	}
 	if ex.Summary != nil {
-		e.Kind, e.Style = asklog.KindSummary, ex.Summary.Style
+		e.Kind, e.Style, e.Details, e.Revised = asklog.KindSummary, ex.Summary.Style, ex.Summary.Details, ex.Summary.Previous != ""
 	}
 	switch {
 	case ex.Stopped:

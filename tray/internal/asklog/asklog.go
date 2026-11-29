@@ -49,8 +49,12 @@ type Entry struct {
 	// Kind is KindSummary for a write-up of the conversation, whose Style
 	// is how it was written (compact or article), Context the answers it
 	// covers and Question what the window showed for it.
-	Kind     string `json:"kind,omitempty"`
-	Style    string `json:"style,omitempty"`
+	Kind  string `json:"kind,omitempty"`
+	Style string `json:"style,omitempty"`
+	// Details is what the reader asked of a write-up, and Revised says it
+	// revised the write-up it replaces rather than being written anew.
+	Details  string `json:"details,omitempty"`
+	Revised  bool   `json:"revised,omitempty"`
 	Question string `json:"question"`
 	Answer   string `json:"answer,omitempty"` // markdown, as claude wrote it
 	Outcome  string `json:"outcome"`

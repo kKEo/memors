@@ -172,7 +172,7 @@ func exchangeOf(server string, e asklog.Entry) exchange {
 	ex := exchange{Exchange: ask.Exchange{Question: e.Question}, ID: e.ID, Err: e.Error, Turns: e.Turns,
 		Took: (time.Duration(e.DurationMS) * time.Millisecond).Round(time.Second).String()}
 	if e.Kind == asklog.KindSummary {
-		sum := ask.Summary{Style: e.Style}.Normal()
+		sum := ask.Summary{Style: e.Style, Details: e.Details}.Normal()
 		ex.Summary = &sum
 	}
 	switch e.Outcome {

@@ -116,8 +116,19 @@ answer. It opens a popup with two choices and an optional box:
 **Summarize** starts it; **Cancel**, or a click outside the popup, closes it. The write-up
 arrives in the conversation the way an answer does and can be stopped the same way. It keeps
 the `memo://` addresses of the answers it draws on, so its **Sources** open the same
-memories. **Copy summary** puts it on the clipboard as Markdown, and **Summarize again**
-replaces it with a new one in the same form.
+memories. **Copy summary** puts it on the clipboard as Markdown.
+
+**Regenerate…** on the newest write-up writes it again in its place. Its popup comes filled
+in the way the write-up was asked for: the same form (which you can switch) and the same
+instructions, which you can edit or replace. Two choices say what to start from:
+
+- **Revise this one** (the default): Claude Code gets the write-up and changes it as the
+  instructions say, keeping the rest. With no instructions it makes it clearer and tighter.
+- **Write it anew**: from the conversation alone, as the first time.
+
+A revision shows in the conversation as *Revise the write-up*, with the instructions under
+it, and the history marks it as revising the one before. If it fails, **Try again** still
+revises the same write-up.
 
 A write-up is made from the conversation alone: Claude Code gets no tools and no knowledge
 base for it, so it adds nothing the answers did not say. It covers the answered questions of

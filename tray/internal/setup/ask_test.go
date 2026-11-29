@@ -320,7 +320,7 @@ func TestAskSummary(t *testing.T) {
 	f.mu.Unlock()
 	// The write-up names its sources as the answers did.
 	lacks(t, "summary", body, `<h1>The answer</h1>`, `title="memo://doc/1 · open in the knowledge base window">The &lt;big&gt; answer</a>`,
-		"2s · 1 step ·", "$0.02", "Copy summary", "Summarize again", "Summarize…")
+		"2s · 1 step ·", "$0.02", "Copy summary", "Regenerate…", "Summarize…")
 	if strings.Count(body, "Ask again") != 0 {
 		t.Error("a summary is asked again as a question")
 	}
@@ -627,5 +627,70 @@ func TestAskHistoryPages(t *testing.T) {
 	lacks(t, "the last page", body, "page 3 of 3", ">question 0<", `href="/ask/log?page=2"`)
 	if strings.Contains(body, "Older") {
 		t.Error("the last page offers an older one")
+	}
+}
+
+func TestAskRegenerate(t *testing.T) {
+	h, f := askHarness(t)
+	h.enter(askPage())
+	h.follow("/ask", askForm("question", "What is the answer?")).rest()
+	body := h.follow("/ask/summary", askForm("style", "article", "details", "For the <board>.")).rest()
+	// The popup is filled in as the write-up was asked for.
+	lacks(t, "the regenerate popup", body, "Regenerate…", `action="/ask/regenerate"`, "<h2>Regenerate this article</h2>",
+		`name="style" value="article" checked`, `name="from" value="revise" checked`, `name="from" value="conversation"`,
+		`placeholder="What to change: shorter, another audience, a different focus…">For the &lt;board&gt;.</textarea>`)
+	if strings.Contains(body, "Summarize again") {
+		t.Error("the write-up still offers Summarize again")
+	}
+
+	// Revising hands claude the write-up it replaces, with the new
+	// instructions, and takes its place.
+	body = h.follow("/ask/regenerate", askForm("style", "compact", "details", "  Shorter.  ", "from", "revise")).rest()
+	f.mu.Lock()
+	if got := f.sums[len(f.sums)-1]; got != (ask.Summary{Style: ask.Compact, Details: "Shorter.", Revise: true, Previous: strings.TrimSpace(f.summary)}) || len(f.summed[len(f.summed)-1]) != 1 {
+		t.Errorf("regenerated with %+v of %+v", got, f.summed[len(f.summed)-1])
+	}
+	f.mu.Unlock()
+	lacks(t, "the revision", body, `<div class="q">Revise the write-up, as a summary.`+"\n\nShorter.</div>", "<h2>Regenerate this summary</h2>", ">Shorter.</textarea>")
+	if strings.Count(body, `<article class="turn`) != 2 {
+		t.Errorf("the revision did not take the write-up's place:\n%s", body)
+	}
+
+	// Written anew, it has no earlier write-up; and the record says which.
+	h.follow("/ask/regenerate", askForm("style", "article", "from", "conversation")).rest()
+	f.mu.Lock()
+	if got := f.sums[len(f.sums)-1]; got != (ask.Summary{Style: ask.Article}) {
+		t.Errorf("written anew with %+v", got)
+	}
+	f.mu.Unlock()
+	entries, _ := h.s.asklog.Entries()
+	if len(entries) != 4 || !entries[2].Revised || entries[2].Details != "Shorter." || entries[2].Replaces != entries[1].ID || entries[3].Revised || entries[3].Replaces != entries[2].ID {
+		t.Errorf("recorded %+v", entries)
+	}
+	_, body = h.get(h.s.Origin() + "/ask/log")
+	lacks(t, "the history", body, "<dd>compact, of 1 answer, revising the one before</dd>", "<dt>Asked of it</dt><dd>Shorter.</dd>")
+
+	// A failed revision, tried again, still revises the write-up before it.
+	f.mu.Lock()
+	f.err = errors.New("claude: out of budget")
+	f.mu.Unlock()
+	body = h.follow("/ask/regenerate", askForm("details", "Longer.")).rest()
+	lacks(t, "failed revision", body, "<b>No answer.</b>", "Try again")
+	f.mu.Lock()
+	f.err = nil
+	f.mu.Unlock()
+	h.follow("/ask/retry", askForm()).rest()
+	f.mu.Lock()
+	if got := f.sums[len(f.sums)-1]; !got.Revise || got.Details != "Longer." || got.Previous != strings.TrimSpace(f.summary) {
+		t.Errorf("tried again with %+v", got)
+	}
+	f.mu.Unlock()
+
+	// Only a write-up is regenerated.
+	h.follow("/ask", askForm("question", "And then?")).rest()
+	n := len(f.sums)
+	h.follow("/ask/regenerate", askForm("details", "x")).rest()
+	if len(f.sums) != n {
+		t.Error("a question was regenerated as a write-up")
 	}
 }

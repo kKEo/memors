@@ -114,9 +114,31 @@ its write-ups under it. Nothing is chosen while a question is answered. */}}
 <form method="post" action="/ask/copy"><input type="hidden" name="server" value="{{.D.Server}}"><input type="hidden" name="n" value="{{.N}}"><button class="link">{{if eq .D.Copied .N}}Copied ✓{{else if .E.Summary}}Copy summary{{else}}Copy answer{{end}}</button></form>
 {{- end}}
 {{- if and (eq .N .D.Last) .D.CanAsk (not .D.Live)}}
-<form method="post" action="/ask/retry"><input type="hidden" name="server" value="{{.D.Server}}"><button class="link" title="{{if .E.Summary}}Write it up again, in place of this summary{{else}}Ask this question again, in place of this answer{{end}}">{{if not .E.Answered}}Try again{{else if .E.Summary}}Summarize again{{else}}Ask again{{end}}</button></form>
+{{- if and .E.Summary .E.Answered .D.Summaries}}
+{{template "ask_regenerate" .}}
+{{- else}}
+<form method="post" action="/ask/retry"><input type="hidden" name="server" value="{{.D.Server}}"><button class="link" title="{{if .E.Summary}}Write it up again, in place of this summary{{else}}Ask this question again, in place of this answer{{end}}">{{if not .E.Answered}}Try again{{else}}Ask again{{end}}</button></form>
+{{- end}}
 {{- end}}
 </div>
+{{- end}}
+
+{{/* ask_regenerate writes the newest write-up again, in place of it: a
+popup like Summarize…, filled in as the write-up was asked for, that by
+default revises it with the instructions given. */}}
+{{define "ask_regenerate"}}
+<details class="pop"><summary title="Write this {{if eq .E.Summary.Style "article"}}article{{else}}summary{{end}} again, in place of it">Regenerate…</summary>
+<form method="post" action="/ask/regenerate" class="sheet">
+<input type="hidden" name="server" value="{{.D.Server}}">
+<h2>Regenerate this {{if eq .E.Summary.Style "article"}}article{{else}}summary{{end}}</h2>
+<label class="pick"><input type="radio" name="style" value="compact"{{if ne .E.Summary.Style "article"}} checked{{end}}><span><b>Summary</b><span class="muted">A compact recap to carry on from.</span></span></label>
+<label class="pick"><input type="radio" name="style" value="article"{{if eq .E.Summary.Style "article"}} checked{{end}}><span><b>Article</b><span class="muted">A piece with a thesis, and the proof for it.</span></span></label>
+<label class="pick"><input type="radio" name="from" value="revise" checked><span><b>Revise this one</b><span class="muted">Claude gets this write-up and changes it as the instructions say.</span></span></label>
+<label class="pick"><input type="radio" name="from" value="conversation"><span><b>Write it anew</b><span class="muted">From the conversation alone, as the first time.</span></span></label>
+<label class="details" for="regen-details">Instructions <span class="muted">(optional)</span></label>
+<textarea id="regen-details" name="details" rows="3" maxlength="2000" placeholder="What to change: shorter, another audience, a different focus…">{{.E.Summary.Details}}</textarea>
+<div class="buttons"><a class="button" href="/ask?server={{.D.Server}}#t{{.N}}">Cancel</a><button class="primary">Regenerate</button></div>
+</form></details>
 {{- end}}
 
 {{define "ask_bottom"}}</div></div>

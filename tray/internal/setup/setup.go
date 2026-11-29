@@ -220,6 +220,7 @@ func (s *Server) Handler() http.Handler {
 	app.HandleFunc("POST /ask", s.askQuestion)
 	app.HandleFunc("POST /ask/retry", s.askRetry)
 	app.HandleFunc("POST /ask/summary", s.askSummary)
+	app.HandleFunc("POST /ask/regenerate", s.askRegenerate)
 	app.HandleFunc("POST /ask/stop", s.askStop)
 	app.HandleFunc("GET /ask/open", s.askOpen)
 	app.HandleFunc("POST /ask/clear", s.askClear)
