@@ -1,6 +1,7 @@
 # Built binary. Anchored to the repo root — an unanchored "memors-mcp" would
 # also match cmd/memors-mcp/, silently ignoring any new file added there.
 /memors-mcp
+.env
 
 # Local databases and coverage output that shouldn't be checked in.
 *.db

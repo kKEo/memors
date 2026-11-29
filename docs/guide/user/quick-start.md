@@ -11,6 +11,16 @@ your first note and asked your first question.
 
 ## Step 1: Download memors-mcp
 
+On a Mac with Apple silicon and macOS 14 or newer, Homebrew installs it in one line, and you can
+skip the rest of this step:
+
+```bash
+brew install kkeo/tap/memors-mcp
+memors-mcp version
+```
+
+Otherwise:
+
 1. Open the [releases page](https://github.com/kKEo/memors/releases).
 2. Download the file for your computer:
 

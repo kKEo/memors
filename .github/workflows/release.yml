@@ -4,6 +4,9 @@
 # `mcp-name` marker in README.md proves ownership of io.github.kKEo/*).
 # Once the release exists, a macOS job adds MemoRS Tray.app (zip + SHA-256);
 # it runs separately, so a tray failure never holds back the server.
+# After both, the homebrew job writes the memors-mcp formula (with an arm64_sonoma
+# bottle) and the memors-tray cask from packaging/ and pushes them to
+# kKEo/homebrew-tap. It needs the HOMEBREW_TAP_TOKEN secret and can be re-run alone.
 name: release
 on:
   push:
@@ -62,3 +65,80 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" tray/dist/*.zip tray/dist/*.sha256 --clobber
+  homebrew:
+    name: Homebrew formula, bottle and cask
+    needs: [release, tray]
+    # Skipped with a notice for pre-releases, and with a warning without HOMEBREW_TAP_TOKEN:
+    # a fine-grained token for kKEo/homebrew-tap only, with Contents: read and write.
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.ref_name }}
+      TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Decide whether to publish
+        id: check
+        run: |
+          version="${TAG#v}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [ -z "$TAP_TOKEN" ]; then
+            # A warning, not a notice: the run stays green, and Homebrew users would stay on the old version.
+            echo "::warning::HOMEBREW_TAP_TOKEN is not set; $TAG was NOT published to Homebrew"
+            echo "**$TAG was not published to Homebrew**: the HOMEBREW_TAP_TOKEN secret is not set. Set it and re-run this job." >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          elif [[ "$version" == *-* ]]; then
+            echo "::notice::$TAG is a pre-release; the Homebrew formula and cask stay on the latest release"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.skip != '1'
+        with:
+          ref: ${{ env.TAG }}
+
+      # The clone must sit where Homebrew looks for the tap: the folder name is the tap's name in lower case.
+      # Cloned without the token (the tap is public), so the token is not left in the clone's git config.
+      - name: Tap kKEo/homebrew-tap
+        if: steps.check.outputs.skip != '1'
+        run: git clone "https://github.com/kKEo/homebrew-tap.git" "$(brew --repository)/Library/Taps/kkeo/homebrew-tap"
+
+      - name: Write the formula and build the bottle
+        if: steps.check.outputs.skip != '1'
+        run: |
+          set -euo pipefail
+          archive="memors-mcp_${VERSION}_darwin_arm64.tar.gz"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern checksums.txt --dir "$RUNNER_TEMP"
+          sha="$(awk -v f="$archive" '$2 == f {print $1}' "$RUNNER_TEMP/checksums.txt")"
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          # One bottle labelled for the oldest supported macOS serves that version and every newer one.
+          BOTTLE_TAG=arm64_sonoma scripts/homebrew.sh packaging/memors-mcp.rb "$VERSION" "$sha" kkeo/tap "$base" "$RUNNER_TEMP/bottles" "$base/$archive"
+
+      - name: Write the cask
+        if: steps.check.outputs.skip != '1'
+        run: |
+          set -euo pipefail
+          zip="memors-tray_${VERSION}_darwin_universal.zip"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$zip.sha256" --dir "$RUNNER_TEMP"
+          sha="$(cut -d' ' -f1 "$RUNNER_TEMP/$zip.sha256")"
+          scripts/homebrew-cask.sh packaging/memors-tray.rb "$VERSION" "$sha" kkeo/tap
+
+      # The bottle goes up before the formula that points at it.
+      - name: Attach the bottle to the release
+        if: steps.check.outputs.skip != '1'
+        run: gh release upload "$TAG" "$RUNNER_TEMP"/bottles/*.bottle.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
+
+      # Keep this step's name in step with `publish_step` under [homebrew] in .release.toml: the release
+      # check uses it to tell a real publish from a skipped one.
+      - name: Push the formula and cask
+        if: steps.check.outputs.skip != '1'
+        run: |
+          cd "$(brew --repository kkeo/tap)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/memors-mcp.rb Casks/memors-tray.rb
+          if git diff --cached --quiet; then echo "the formula and cask are unchanged"; exit 0; fi
+          git commit -m "memors-mcp $VERSION"
+          # The clone is on the tap's default branch, which is the one Homebrew reads. The token is used
+          # for this push alone.
+          git push "https://x-access-token:${TAP_TOKEN}@github.com/kKEo/homebrew-tap.git" HEAD

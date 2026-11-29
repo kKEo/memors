@@ -17,7 +17,19 @@ Each archive contains the binary, `LICENSE`, `README.md` and `SKILL.md`.
 The optional macOS menu-bar app comes as one more asset, `memors-tray_X.Y.Z_darwin_universal.zip`,
 with its own `.sha256` file; see [MemoRS Tray](tray.md).
 
-## Install
+## Install with Homebrew
+
+On Apple silicon with macOS 14 or newer:
+
+```bash
+brew install kkeo/tap/memors-mcp            # the server; installs from a bottle, no compiler needed
+brew install --cask kkeo/tap/memors-tray    # optional: MemoRS Tray (macOS 12 or newer)
+```
+
+`brew upgrade` follows every release; pre-releases are not published to the tap. Intel Macs and
+Linux use the archives below.
+
+## Install from the archive
 
 ```bash
 VERSION=1.4.0

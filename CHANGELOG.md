@@ -5,6 +5,9 @@ All notable changes. Tags follow semantic versioning; each tag has an eval repor
 
 ## [Unreleased]
 
+- **Homebrew**: every release now publishes `kkeo/tap/memors-mcp` (Apple silicon, macOS 14+,
+  installed from a bottle) and the cask `kkeo/tap/memors-tray` to
+  [kKEo/homebrew-tap](https://github.com/kKEo/homebrew-tap), from the sources in `packaging/`.
 - **MemoRS Tray**: **New conversation from it** under a summary or article in the Ask window
   begins a new conversation from that write-up: it comes first, as the context of every
   follow-up, and stays first as the conversation grows. The Ask history keeps it as a

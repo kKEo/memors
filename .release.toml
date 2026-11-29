@@ -1,0 +1,34 @@
+# Read by release-kit's release-verify: what a complete release of memors-mcp looks like.
+name = "memors-mcp"
+repo = "kKEo/memors"
+tag_prefix = "v"
+release_workflow = "release.yml"
+
+[release]
+archive = "memors-mcp_{version}_darwin_arm64.tar.gz"
+# No per-archive .sha256: GoReleaser lists every archive's sum in checksums.txt.
+assets = [
+    "checksums.txt",
+    "memors-mcp_{version}_darwin_amd64.tar.gz",
+    "memors-mcp_{version}_linux_amd64.tar.gz",
+    "memors-mcp_{version}_linux_arm64.tar.gz",
+    "memors-mcp_{version}_windows_amd64.zip",
+    "memors-tray_{version}_darwin_universal.zip",
+    "memors-tray_{version}_darwin_universal.zip.sha256",
+]
+archive_contains = ["memors-mcp"]
+required_steps = ["publish to the MCP registry", "attach to the release"]
+
+[homebrew]
+tap = "kKEo/homebrew-tap"
+formula = "memors-mcp"
+source = "packaging/memors-mcp.rb"
+bottles = true
+bottle_tag = "arm64_sonoma"
+any_skip_relocation = true
+binaries = ["memors-mcp"]
+# No version_binary: memors-mcp prints its version with the `version` subcommand, not --version;
+# the formula's own test checks it.
+job = "Homebrew"
+publish_step = "Push the formula and cask"
+prereleases = false

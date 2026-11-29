@@ -13,6 +13,8 @@ how it works and what to configure.
 
 ## Install
 
+With Homebrew: `brew install --cask kkeo/tap/memors-tray`. Otherwise use the release assets:
+
 Release assets: `memors-tray_X.Y.Z_darwin_universal.zip` and its `.sha256`, next to the
 server archives. The zip holds `MemoRS Tray.app`: one universal binary (arm64 and x86-64),
 macOS 12 or newer, ad-hoc signed and **not notarized**. On first open, allow it under
