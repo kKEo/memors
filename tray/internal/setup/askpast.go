@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"cmp"
 	"net/http"
 	"strconv"
 	"strings"
@@ -50,7 +51,12 @@ func (s *Server) past(kb, current string, now time.Time) []pastConv {
 			continue
 		}
 		p := pastConv{ID: c.ID, When: pastWhen(c.Last(), now), Current: c.ID == current}
+		carried := ""
 		for _, e := range c.Entries {
+			if e.Kind == asklog.KindCarried {
+				carried = e.Question
+				continue
+			}
 			if e.Kind == asklog.KindSummary {
 				if e.Outcome == asklog.Answered && e.Answer != "" {
 					label := "Summary"
@@ -66,8 +72,8 @@ func (s *Server) past(kb, current string, now time.Time) []pastConv {
 				p.Title = pastTitle(e.Question)
 			}
 		}
-		if p.Title == "" { // only write-ups were kept of it
-			p.Title = pastTitle(c.Entries[0].Question)
+		if p.Title == "" { // begun from a write-up, or only write-ups were kept of it
+			p.Title = pastTitle(cmp.Or(carried, c.Entries[0].Question))
 		}
 		out = append(out, p)
 		if len(out) == maxPast {
@@ -141,9 +147,7 @@ func (s *Server) askResume(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, back, http.StatusSeeOther)
 			return
 		}
-		if len(history) > maxHistory {
-			history = history[len(history)-maxHistory:]
-		}
+		history = trimHistory(history)
 	}
 	s.mu.Lock()
 	c = s.conv(server)
@@ -171,6 +175,7 @@ func (s *Server) askResume(w http.ResponseWriter, r *http.Request) {
 func exchangeOf(server string, e asklog.Entry) exchange {
 	ex := exchange{Exchange: ask.Exchange{Question: e.Question}, ID: e.ID, Err: e.Error, Turns: e.Turns,
 		Took: (time.Duration(e.DurationMS) * time.Millisecond).Round(time.Second).String()}
+	ex.Carried = e.Kind == asklog.KindCarried
 	if e.Kind == asklog.KindSummary {
 		sum := ask.Summary{Style: e.Style, Details: e.Details}.Normal()
 		ex.Summary = &sum
@@ -191,4 +196,78 @@ func exchangeOf(server string, e asklog.Entry) exchange {
 	}
 	fill(&ex, server, e.Answer, e.Titles)
 	return ex
+}
+
+// askCarry begins a new conversation from one of the window's write-ups:
+// the write-up comes first in it, as the context of what is asked next, as
+// if it had been answered there. The record keeps it, so the conversation
+// can be resumed like any other; the one it came from stays in the pane.
+func (s *Server) askCarry(w http.ResponseWriter, r *http.Request) {
+	server := r.FormValue("server")
+	v, ok := s.askFor(server)
+	i, err := parseIndex(r.FormValue("n"))
+	if !ok || err != nil {
+		http.Redirect(w, r, askURL(server), http.StatusSeeOther)
+		return
+	}
+	s.mu.Lock()
+	c := s.conv(server)
+	if c.live != nil || i > len(c.history) || c.history[i-1].Summary == nil || !c.history[i-1].Answered() {
+		s.mu.Unlock()
+		http.Redirect(w, r, askURL(server), http.StatusSeeOther)
+		return
+	}
+	src := c.history[i-1]
+	question := carriedQuestion(src.Summary.Style, carriedTitle(c.history))
+	now := time.Now()
+	ex := exchange{Exchange: ask.Exchange{Question: question}, ID: asklog.NewID(now), Carried: true}
+	titles := map[string]string{}
+	for _, so := range src.Sources {
+		if so.Title != "" {
+			titles[so.URI] = so.Title
+		}
+	}
+	fill(&ex, server, src.Answer, titles)
+	nc := &conversation{id: asklog.NewID(now), history: []exchange{ex}}
+	s.asks[server] = nc
+	s.mu.Unlock()
+	e := asklog.Entry{ID: ex.ID, Time: now, Server: server, KB: v.KB, Conversation: nc.id, Kind: asklog.KindCarried, Style: src.Summary.Style,
+		From: src.ID, Question: question, Answer: src.Answer, Outcome: asklog.Answered}
+	if len(titles) > 0 {
+		e.Titles = titles
+	}
+	if err := s.asklog.Append(e); err != nil {
+		s.d.Logf("ask history: %v", err)
+	}
+	http.Redirect(w, r, askURL(server), http.StatusSeeOther)
+}
+
+// carriedTitle names the conversation a write-up came from: its first
+// question, or, for one itself begun from a write-up and asked nothing
+// since, what that one was carried from.
+func carriedTitle(h []exchange) string {
+	for _, e := range h {
+		if e.Summary == nil && !e.Carried {
+			return pastTitle(e.Question)
+		}
+	}
+	if len(h) > 0 && h[0].Carried {
+		if i := strings.Index(h[0].Question, "“"); i >= 0 {
+			return strings.TrimSuffix(h[0].Question[i+len("“"):], "”")
+		}
+	}
+	return ""
+}
+
+// carriedQuestion is what a conversation begun from a write-up shows in
+// place of its first question, and hands claude as such.
+func carriedQuestion(style, title string) string {
+	what := "a summary"
+	if style == ask.Article {
+		what = "an article"
+	}
+	if title == "" {
+		return "Carried on from " + what + " of an earlier conversation"
+	}
+	return "Carried on from " + what + " of the conversation “" + title + "”"
 }

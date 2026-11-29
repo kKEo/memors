@@ -136,6 +136,15 @@ the conversation, which keeps the last 8 exchanges; earlier write-ups are left o
 one, but follow-up questions see them. It is one more Claude Code run, with the model and
 the limits of your Ask settings, and it is listed in the history with its cost.
 
+**New conversation from it**, under any summary or article, begins a new conversation from
+that write-up. The new conversation opens with the write-up, marked *Carried on from a summary
+of the conversation "…"*, and nothing else: the earlier answers are not carried over, but
+every follow-up gets the write-up as its context, and a summary of the new conversation
+includes it. The write-up stays first however long the conversation gets. The conversation
+it came from stays in the list on the left, and the new one is listed too as soon as it is
+begun. Carrying a write-up over runs nothing and costs nothing, so the history does not list
+it as a question.
+
 ### Earlier conversations
 
 The pane on the left of the Ask window lists the conversations held with this knowledge base,

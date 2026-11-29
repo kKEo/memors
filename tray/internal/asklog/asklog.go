@@ -30,6 +30,11 @@ const (
 // question to the knowledge base.
 const KindSummary = "summary"
 
+// KindCarried marks an entry that is no question either: the write-up a
+// conversation was begun from (From), carried over as its context. Claude
+// did not run for it.
+const KindCarried = "carried"
+
 // Entry is one question and what came of it.
 type Entry struct {
 	ID   string    `json:"id"`
@@ -53,8 +58,10 @@ type Entry struct {
 	Style string `json:"style,omitempty"`
 	// Details is what the reader asked of a write-up, and Revised says it
 	// revised the write-up it replaces rather than being written anew.
-	Details  string `json:"details,omitempty"`
-	Revised  bool   `json:"revised,omitempty"`
+	Details string `json:"details,omitempty"`
+	Revised bool   `json:"revised,omitempty"`
+	// From is the write-up a KindCarried entry carries over.
+	From     string `json:"from,omitempty"`
 	Question string `json:"question"`
 	Answer   string `json:"answer,omitempty"` // markdown, as claude wrote it
 	Outcome  string `json:"outcome"`

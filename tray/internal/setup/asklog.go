@@ -77,6 +77,7 @@ func (s *Server) askLogPage(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		d.Err = err.Error()
 	}
+	entries = slices.DeleteFunc(entries, func(e asklog.Entry) bool { return e.Kind == asklog.KindCarried })
 	d.Total = len(entries)
 	for _, e := range entries {
 		if e.KB != "" && !slices.Contains(d.KBs, e.KB) {

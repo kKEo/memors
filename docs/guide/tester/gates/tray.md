@@ -105,6 +105,14 @@ The Summarize popup, in an Ask window with Claude Code installed:
    takes the place of the old write-up and is shorter. **History…** shows *revising the one
    before* and **Asked of it**.
 6. **Regenerate…** with **Write it anew** and **Article**: a fresh article in its place.
+7. **New conversation from it** under the article: a new conversation opens with the article
+   alone, marked *Carried on from an article of the conversation "…"*, its sources linked,
+   with **Copy summary** and no **Ask again** or **Regenerate…**. The pane lists both
+   conversations. Ask a follow-up: the answer builds on the article. **History…** does not
+   list the carried article as a question.
+8. With a write-up taller than the window, **Copy summary**: the page comes back with the
+   row of buttons under the write-up in view, showing **Copied ✓**, so **New conversation
+   from it** and **Regenerate…** can be clicked without scrolling.
 
 The conversations pane, in an Ask window with Claude Code installed:
 

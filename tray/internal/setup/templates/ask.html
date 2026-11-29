@@ -41,8 +41,12 @@ which it covers once it arrives. */}}
 </div>
 {{- end}}
 {{- range $i, $e := .History}}{{$n := inc $i}}
-<article class="turn" id="t{{$n}}">
+<article class="turn{{if $e.Carried}} carried{{end}}" id="t{{$n}}">
+{{- if $e.Carried}}
+<div class="from">{{$e.Question}}</div>
+{{- else}}
 <div class="q">{{$e.Question}}</div>
+{{- end}}
 {{- if $e.Steps}}
 <details class="work"><summary>{{len $e.Steps}} lookup{{if ne (len $e.Steps) 1}}s{{end}} in the knowledge base</summary>
 {{- range $e.Steps}}
@@ -72,7 +76,7 @@ its write-ups under it. Nothing is chosen while a question is answered. */}}
 <ul>
 {{- range .Past}}
 <li{{if .Current}} class="current" aria-current="true"{{end}}>
-<form method="post" action="/ask/resume"><input type="hidden" name="server" value="{{$.Server}}"><input type="hidden" name="conversation" value="{{.ID}}"><button class="conv"{{if $.Live}} disabled{{end}} title="{{.Title}}"><span class="t">{{.Title}}</span><span class="when">{{.When}} · {{.Count}} question{{if ne .Count 1}}s{{end}}</span></button></form>
+<form method="post" action="/ask/resume"><input type="hidden" name="server" value="{{$.Server}}"><input type="hidden" name="conversation" value="{{.ID}}"><button class="conv"{{if $.Live}} disabled{{end}} title="{{.Title}}"><span class="t">{{.Title}}</span><span class="when">{{.When}} · {{if .Count}}{{.Count}} question{{if ne .Count 1}}s{{end}}{{else}}no questions yet{{end}}</span></button></form>
 {{- if .Writeups}}
 <ul class="writeups">
 {{- $id := .ID}}
@@ -107,13 +111,18 @@ its write-ups under it. Nothing is chosen while a question is answered. */}}
 {{- end}}
 {{- if .E.Err}}<div class="note err"><b>No answer.</b> {{.E.Err}}</div>
 {{- else if .E.Stopped}}<div class="note">Stopped before the {{if .E.Summary}}summary{{else}}answer{{end}} was finished.</div>{{end}}
-<div class="meta">
-{{- if .E.Answered}}<span>{{.E.Took}} · {{.E.Turns}} step{{if ne .E.Turns 1}}s{{end}}{{if .E.Cost}} · <span title="What Claude Code reports this answer cost">{{.E.Cost}}</span>{{end}}</span>
+<div class="meta" id="m{{.N}}">
+{{- if .E.Carried}}<span title="Earlier answers are not carried over; follow-ups get this write-up as their context">The ground for this conversation</span>
+{{- else if .E.Answered}}<span>{{.E.Took}} · {{.E.Turns}} step{{if ne .E.Turns 1}}s{{end}}{{if .E.Cost}} · <span title="What Claude Code reports this answer cost">{{.E.Cost}}</span>{{end}}</span>
 {{- else if .E.Cost}}<span title="What Claude Code reports this question cost">{{.E.Cost}}</span>{{end}}
 {{- if .E.Answer}}
-<form method="post" action="/ask/copy"><input type="hidden" name="server" value="{{.D.Server}}"><input type="hidden" name="n" value="{{.N}}"><button class="link">{{if eq .D.Copied .N}}Copied ✓{{else if .E.Summary}}Copy summary{{else}}Copy answer{{end}}</button></form>
+<form method="post" action="/ask/copy"><input type="hidden" name="server" value="{{.D.Server}}"><input type="hidden" name="n" value="{{.N}}"><button class="link">{{if eq .D.Copied .N}}Copied ✓{{else if or .E.Summary .E.Carried}}Copy summary{{else}}Copy answer{{end}}</button></form>
 {{- end}}
-{{- if and (eq .N .D.Last) .D.CanAsk (not .D.Live)}}
+{{- if and .E.Summary .E.Answered .D.CanAsk (not .D.Live)}}
+<form method="post" action="/ask/carry"><input type="hidden" name="server" value="{{.D.Server}}"><input type="hidden" name="n" value="{{.N}}"><button class="link" title="Begin a new conversation with this {{if eq .E.Summary.Style "article"}}article{{else}}summary{{end}} as its context; this one stays in the list on the left">New conversation from it</button></form>
+{{- end}}
+{{- if .E.Carried}}
+{{- else if and (eq .N .D.Last) .D.CanAsk (not .D.Live)}}
 {{- if and .E.Summary .E.Answered .D.Summaries}}
 {{template "ask_regenerate" .}}
 {{- else}}
@@ -137,7 +146,7 @@ default revises it with the instructions given. */}}
 <label class="pick"><input type="radio" name="from" value="conversation"><span><b>Write it anew</b><span class="muted">From the conversation alone, as the first time.</span></span></label>
 <label class="details" for="regen-details">Instructions <span class="muted">(optional)</span></label>
 <textarea id="regen-details" name="details" rows="3" maxlength="2000" placeholder="What to change: shorter, another audience, a different focus…">{{.E.Summary.Details}}</textarea>
-<div class="buttons"><a class="button" href="/ask?server={{.D.Server}}#t{{.N}}">Cancel</a><button class="primary">Regenerate</button></div>
+<div class="buttons"><a class="button" href="/ask?server={{.D.Server}}#m{{.N}}">Cancel</a><button class="primary">Regenerate</button></div>
 </form></details>
 {{- end}}
 

@@ -225,6 +225,7 @@ func (s *Server) Handler() http.Handler {
 	app.HandleFunc("GET /ask/open", s.askOpen)
 	app.HandleFunc("POST /ask/clear", s.askClear)
 	app.HandleFunc("POST /ask/resume", s.askResume)
+	app.HandleFunc("POST /ask/carry", s.askCarry)
 	app.HandleFunc("POST /ask/copy", s.askCopy)
 	app.HandleFunc("GET /ask/log", s.askLogPage)
 	app.HandleFunc("POST /ask/log/clear", s.askLogClear)

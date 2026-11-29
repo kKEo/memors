@@ -5,6 +5,11 @@ All notable changes. Tags follow semantic versioning; each tag has an eval repor
 
 ## [Unreleased]
 
+- **MemoRS Tray**: **New conversation from it** under a summary or article in the Ask window
+  begins a new conversation from that write-up: it comes first, as the context of every
+  follow-up, and stays first as the conversation grows. The Ask history keeps it as a
+  `kind: "carried"` entry with `from` naming the write-up, so the conversation can be resumed;
+  the history page does not count it as a question.
 - **MemoRS Tray**: **Regenerate…** on the newest summary or article of an Ask conversation
   replaces **Summarize again**. Its popup is filled in with the form and instructions the
   write-up was made with, and by default revises the write-up (Claude Code gets it and the new

@@ -2,6 +2,7 @@ package setup
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -114,4 +115,76 @@ func TestPastWhen(t *testing.T) {
 	if got := pastTitle("  " + strings.Repeat("é", 100) + "\nmore"); got != strings.Repeat("é", maxTitle-1)+"…" {
 		t.Errorf("pastTitle = %q", got)
 	}
+}
+
+func TestAskCarry(t *testing.T) {
+	h, f := askHarness(t)
+	h.enter(askPage())
+	h.follow("/ask", askForm("question", "What is the answer?")).rest()
+	body := h.follow("/ask/summary", askForm("style", "compact")).rest()
+	lacks(t, "the summary", body, `action="/ask/carry"`, `name="n" value="2"`, "New conversation from it")
+	if strings.Count(body, "New conversation from it") != 1 {
+		t.Error("an answer offers to begin a conversation from it")
+	}
+	entries, _ := h.s.asklog.Entries()
+	first, summary := entries[0].Conversation, entries[1].ID
+
+	// The new conversation begins with the summary, which the old one keeps.
+	_, body = h.post("/ask/carry", askForm("n", "2"))
+	lacks(t, "the carried conversation", body, `<article class="turn carried" id="t1">`,
+		`<div class="from">Carried on from a summary of the conversation “What is the answer?”</div>`, "<h1>The answer</h1>",
+		`title="memo://doc/1 · open in the knowledge base window">The &lt;big&gt; answer</a>`, "The ground for this conversation", "Copy summary",
+		`value="`+first+`"><button class="conv"`)
+	for _, not := range []string{"Ask again", "Regenerate…", "/ask/summary", "New conversation from it", `<div class="q">`} {
+		if strings.Contains(body, not) {
+			t.Errorf("the carried conversation shows %q:\n%s", not, body)
+		}
+	}
+	entries, _ = h.s.asklog.Entries()
+	carried := entries[len(entries)-1]
+	if carried.Kind != asklog.KindCarried || carried.From != summary || carried.Conversation == first || carried.CostUSD != nil || !strings.HasPrefix(carried.Answer, "# The answer") {
+		t.Errorf("recorded %+v", carried)
+	}
+	// The history page lists questions only.
+	_, log := h.get(h.s.Origin() + "/ask/log")
+	if strings.Contains(log, "Carried on from") || !strings.Contains(log, "2 questions") {
+		t.Errorf("the history lists the carried summary:\n%s", log)
+	}
+
+	// A follow-up has the summary as its context, and can be written up with it.
+	body = h.follow("/ask", askForm("question", "And then?")).rest()
+	f.mu.Lock()
+	if hist := f.history[len(f.history)-1]; len(hist) != 1 || !strings.HasPrefix(hist[0].Question, "Carried on from") || !strings.HasPrefix(hist[0].Answer, "# The answer") {
+		t.Errorf("the follow-up was asked with %+v", hist)
+	}
+	f.mu.Unlock()
+	lacks(t, "the pane", body, `<span class="t">And then?</span><span class="when">`)
+	h.follow("/ask/summary", askForm()).rest()
+	f.mu.Lock()
+	if got := f.summed[len(f.summed)-1]; len(got) != 2 || !strings.HasPrefix(got[0].Question, "Carried on from") {
+		t.Errorf("written up from %+v", got)
+	}
+	f.mu.Unlock()
+
+	// Resumed, it begins with the summary still; it stays first however long
+	// the conversation gets.
+	h.post("/ask/clear", askForm())
+	_, body = h.post("/ask/resume", askForm("conversation", carried.Conversation))
+	lacks(t, "the resumed conversation", body, `<article class="turn carried" id="t1">`, `<div class="q">And then?</div>`)
+	for i := range maxHistory {
+		h.follow("/ask", askForm("question", "More "+strconv.Itoa(i)+"?")).rest()
+	}
+	h.s.mu.Lock()
+	c := h.s.asks[connectServer]
+	if len(c.history) != maxHistory || !c.history[0].Carried {
+		t.Errorf("kept %d exchanges, the first carried: %v", len(c.history), c.history[0].Carried)
+	}
+	h.s.mu.Unlock()
+	// Only a write-up is carried.
+	h.post("/ask/carry", askForm("n", "2"))
+	h.s.mu.Lock()
+	if h.s.asks[connectServer] != c {
+		t.Error("a question was carried into a new conversation")
+	}
+	h.s.mu.Unlock()
 }

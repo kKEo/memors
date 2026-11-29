@@ -63,13 +63,17 @@ type exchange struct {
 	// Summary is set when the exchange is a write-up of the conversation
 	// before it, not a question to the knowledge base.
 	Summary *ask.Summary
+	// Carried is set when the exchange is the write-up of another
+	// conversation that this one was begun from; Question then says which.
+	Carried bool
 }
 
 // Answered reports whether the exchange is context for a follow-up.
 func (e exchange) Answered() bool { return e.Err == "" && !e.Stopped }
 
 // Summarizable reports whether the exchange belongs in a write-up of the
-// conversation: an answered question, not an earlier write-up.
+// conversation: an answered question, or the write-up the conversation was
+// begun from, not an earlier write-up of this one.
 func (e exchange) Summarizable() bool { return e.Answered() && e.Summary == nil }
 
 // summaryRequest is what the conversation shows in place of a question
@@ -188,11 +192,23 @@ func (d askData) CanSummarize() bool {
 		return false
 	}
 	for _, e := range d.History {
-		if e.Summarizable() {
+		if e.Summarizable() && !e.Carried {
 			return true
 		}
 	}
 	return false
+}
+
+// trimHistory keeps the newest maxHistory exchanges, and the write-up the
+// conversation was begun from, which is its ground.
+func trimHistory(h []exchange) []exchange {
+	if len(h) <= maxHistory {
+		return h
+	}
+	if h[0].Carried {
+		return append(h[:1:1], h[len(h)-maxHistory+1:]...)
+	}
+	return h[len(h)-maxHistory:]
 }
 
 // Last is the 1-based index of the newest exchange.
@@ -441,6 +457,10 @@ func (s *Server) begin(server string, v menu.ServerView, question string, sum *a
 			return
 		}
 		last = c.history[len(c.history)-1]
+		if last.Carried {
+			s.mu.Unlock()
+			return
+		}
 		if (last.Summary != nil || sum != nil) && s.d.Summarize == nil || sum != nil && last.Summary == nil {
 			s.mu.Unlock()
 			return
@@ -571,10 +591,7 @@ func (s *Server) answer(ctx context.Context, server string, c *conversation, lt 
 		return
 	}
 	c.live = nil
-	c.history = append(c.history, ex)
-	if len(c.history) > maxHistory {
-		c.history = c.history[len(c.history)-maxHistory:]
-	}
+	c.history = trimHistory(append(c.history, ex))
 }
 
 // logEntry is the record of one question: lt as it was asked, ex what
@@ -707,7 +724,7 @@ func (s *Server) askCopy(w http.ResponseWriter, r *http.Request) {
 			s.d.Logf("copy: %v", err)
 		} else {
 			v.Set("copied", strconv.Itoa(i))
-			back = "/ask?" + v.Encode() + "#t" + strconv.Itoa(i)
+			back = "/ask?" + v.Encode() + "#m" + strconv.Itoa(i) // back to the buttons, not the top of the answer
 		}
 	}
 	http.Redirect(w, r, back, http.StatusSeeOther)

@@ -275,6 +275,8 @@ details.how p { margin: 8px 0 0; text-align: left; }
   width: fit-content; max-width: 85%; margin: 0 0 14px auto; padding: 8px 13px;
   background: var(--accent-soft); border-radius: 15px 15px 4px 15px; white-space: pre-wrap; overflow-wrap: anywhere;
 }
+.turn.carried { border-left: 3px solid var(--accent); padding-left: 14px; }
+.turn.carried .from { color: var(--muted); font-size: 12px; margin: 0 0 8px; }
 .work { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
 .step { display: flex; align-items: baseline; gap: 8px; padding: 2px 0; overflow-wrap: anywhere; }
 details.work .step { padding-left: 4px; }
@@ -328,6 +330,10 @@ details.work .step:first-of-type { margin-top: 4px; }
 .sources a:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
 .note { margin: 10px 0 0; color: var(--muted); }
 .note.err { background: var(--bad-soft); color: var(--bad); border-radius: 8px; padding: 8px 12px; overflow-wrap: anywhere; }
+/* Coming back to an answer's buttons (after Copy, or Cancel in a popup)
+   puts them near the bottom of the thread, with the answer above them,
+   rather than at the top, where a long answer pushes them out of view. */
+.turn .meta { scroll-margin-top: max(12px, calc(100vh - 280px)); }
 .turn .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 .turn .meta button.link { font-size: 12px; }
 
