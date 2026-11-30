@@ -11,6 +11,7 @@ on:
     paths:
       - "docs/guide/**"
       - "scripts/docs-check.sh"
+      - "scripts/slides-decorate.py"
       - "internal/cli/cli.go"
       - ".github/workflows/docs.yml"
   pull_request:

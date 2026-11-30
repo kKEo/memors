@@ -63,6 +63,7 @@ docs: docs-check
 	$(MDBOOK) build docs/guide/slides
 	rm -f site/*/book.toml site/*/.gitbook.yaml site/slides/svggod.toml
 	rm -rf site/slides/svggod-theme
+	python3 scripts/slides-decorate.py site/slides/diagrams
 	cp docs/guide/index.html docs/guide/memors-idea.svg site/
 	touch site/.nojekyll
 	@echo "site/index.html: run 'make docs-site' to browse it, or 'make docs-serve BOOK=user|operator|tester|slides' for live reload of one book"
@@ -89,7 +90,10 @@ docs-site: docs
 # slides-diagrams redraws the slide deck's pictures (docs/guide/slides/). Each
 # slide page carries its diagram as a svggod spec in a comment; svggod draws
 # diagrams/*.svg and keeps the page's image line current. The pictures are
-# checked in, so building the site does not need svggod. Run it after changing
+# checked in, so building the site does not need svggod. 'make docs' then
+# dresses the built copies in the landing page's look (scripts/slides-decorate.py:
+# panels, serif headings, monospace tool names); the checked-in files stay as
+# svggod wrote them. Run it after changing
 # a spec; 'make slides-diagrams SLIDES_FLAGS=--check' only reports stale ones.
 SVGGOD ?= svggod
 SLIDES_FLAGS ?=

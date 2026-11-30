@@ -52,6 +52,10 @@ make docs-serve BOOK=tester     # live preview of one book
 make slides-diagrams            # redraw the slide deck's pictures with svggod (after changing a spec)
 ```
 
+`make docs` also runs `scripts/slides-decorate.py` over the built slide pictures in `site/slides/diagrams/`.
+It gives them the look of the landing page's picture (panels, serif headings, monospace tool names) by
+adding a stylesheet; the checked-in pictures stay exactly as svggod drew them. It needs `python3`.
+
 The books are plain GitBook-compatible markdown. mdBook builds them in CI. Only chapters listed
 in a book's `SUMMARY.md` are published, which is why the generator keeps the scenario entries
 there.
