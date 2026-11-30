@@ -1,0 +1,9 @@
+# Diagrams in this book are written as svggod specs inside each slide page and
+# drawn by `make slides-diagrams` (svggod docs). One theme for the whole deck.
+[style]
+theme = "./svggod-theme#auto"
+
+# Note for spec authors: the specs sit inside HTML comments, so the short
+# dashed arrow ("a --> b") would end the comment early and spill the rest of
+# the spec onto the page. Write dashed edges in the long form instead:
+#   - { from: a, to: b, label: "text", style: async }

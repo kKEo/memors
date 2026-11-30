@@ -1,0 +1,204 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 698" class="memors-idea" role="img" aria-labelledby="memors-idea-t memors-idea-d">
+<title id="memors-idea-t">How memors-mcp works: a memory your AI assistant can show its work from</title>
+<desc id="memors-idea-d">An AI assistant, which can be any MCP client, and a human both work with one knowledge base on the user's own computer. The assistant saves documents with ingest and atomic facts with remember; every record carries its provenance: source, trust level and dates. A correction made with supersedes keeps the old fact as history, and forget retires a record and keeps the reason. Everything is kept in one SQLite file per knowledge base; the only outbound network call is the one-time embedding-model download. Search runs several retrieval arms (keyword, exact, semantic and fact, plus the routed entity and graph arms), fuses them into one ranked list, and every result carries its memo:// address, its source, its trust and, on explain, the reason it ranked; read opens an address. To keep the knowledge base tidy, compact proposes work, the agent writes pages and hands them back with submit; the server itself never calls an LLM. The human reads the same knowledge base through the read-only memors-mcp ui, the terminal and exported markdown, and only a human can raise trust, through promote.</desc>
+<style>
+.memors-idea text{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:13.5px;fill:#171a1f}
+.memors-idea .t2{fill:#4a4f57}
+.memors-idea .tg{fill:#1f5c4f}
+.memors-idea .tc{fill:#7d401c}
+.memors-idea .panel{fill:#ffffff;stroke:#cfc9bd;stroke-width:1.2}
+.memors-idea .card{fill:#f3f0ea}
+.memors-idea .hero{fill:#eef5f2;stroke:#1f5c4f;stroke-width:1.5}
+.memors-idea .pill{fill:#ffffff;stroke:#cfc9bd;stroke-width:1.2}
+.memors-idea .pill-d{fill:none;stroke:#4a4f57;stroke-width:1.2;stroke-dasharray:3 3}
+.memors-idea .pill-c{fill:#fbf1ea;stroke:#a85a2c;stroke-width:1.2}
+.memors-idea .rule{fill:none;stroke:#cfc9bd;stroke-width:1.2}
+.memors-idea .ln{fill:none;stroke:#4a4f57;stroke-width:1.5}
+.memors-idea .lg2{fill:none;stroke:#1f5c4f;stroke-width:2}
+.memors-idea .lc{fill:none;stroke:#a85a2c;stroke-width:1.5}
+.memors-idea .an{fill:#4a4f57}
+.memors-idea .ag{fill:#1f5c4f}
+.memors-idea .ac{fill:#a85a2c}
+.memors-idea .ig{stroke:#1f5c4f}
+.memors-idea .ic{stroke:#a85a2c}
+.memors-idea .ii{stroke:#4a4f57}
+.memors-idea .serif{font-family:"Source Serif 4",Georgia,"Times New Roman",serif;font-weight:600;font-size:19px;letter-spacing:-.01em}
+.memors-idea .mono{font-family:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.memors-idea .tool{font-size:14px;font-weight:600}
+.memors-idea .b{font-weight:600}
+.memors-idea .lg{font-size:14px}
+.memors-idea .xl{font-size:15px}
+.memors-idea .cap{font-weight:600;letter-spacing:.08em}
+.memors-idea .ig,.memors-idea .ic,.memors-idea .ii{fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-color-scheme:dark){
+.memors-idea text{fill:#eceeec}
+.memors-idea .t2{fill:#b4bab7}
+.memors-idea .tg{fill:#78c4ae}
+.memors-idea .tc{fill:#e8a77f}
+.memors-idea .panel{fill:#161a1d;stroke:#3a4245}
+.memors-idea .card{fill:#1f2529}
+.memors-idea .hero{fill:#142420;stroke:#78c4ae}
+.memors-idea .pill{fill:#161a1d;stroke:#3a4245}
+.memors-idea .pill-d{stroke:#b4bab7}
+.memors-idea .pill-c{fill:#2a1c14;stroke:#e8a77f}
+.memors-idea .rule{stroke:#3a4245}
+.memors-idea .ln{stroke:#b4bab7}
+.memors-idea .lg2{stroke:#78c4ae}
+.memors-idea .lc{stroke:#e8a77f}
+.memors-idea .an{fill:#b4bab7}
+.memors-idea .ag{fill:#78c4ae}
+.memors-idea .ac{fill:#e8a77f}
+.memors-idea .ig{stroke:#78c4ae}
+.memors-idea .ic{stroke:#e8a77f}
+.memors-idea .ii{stroke:#b4bab7}
+}
+</style>
+<defs>
+<marker id="memors-idea-an" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path d="M0,0.8 L10,5 L0,9.2 z" class="an"/></marker>
+<marker id="memors-idea-ag" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="11" markerHeight="11" orient="auto"><path d="M0,0.8 L10,5 L0,9.2 z" class="ag"/></marker>
+<marker id="memors-idea-ac" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path d="M0,0.8 L10,5 L0,9.2 z" class="ac"/></marker>
+</defs>
+
+<!-- ============ the assistant ============ -->
+<rect class="panel" x="20" y="10" width="1040" height="56" rx="12"/>
+<path class="ig" d="M46,27 h20 a4,4 0 0 1 4,4 v11 a4,4 0 0 1 -4,4 h-11 l-6,6 v-6 h-3 a4,4 0 0 1 -4,-4 v-11 a4,4 0 0 1 4,-4 z"/>
+<path class="ig" d="M49,34 h14 M49,39 h9"/>
+<text class="serif" x="84" y="45">AI assistant</text>
+<text class="lg t2" x="218" y="44">any MCP client, such as Claude Code or Claude Desktop</text>
+<text class="lg t2" x="1036" y="44" text-anchor="end">ten tools over one knowledge base</text>
+
+<!-- tool calls between the assistant and the server -->
+<path class="ln" d="M64,66 V128" marker-end="url(#memors-idea-an)"/>
+<text class="mono tool tg" x="76" y="94">ingest</text>
+<text class="t2" x="76" y="112">a document</text>
+<path class="ln" d="M204,66 V128" marker-end="url(#memors-idea-an)"/>
+<text class="mono tool tg" x="216" y="94">remember</text>
+<text class="t2" x="216" y="112">one atomic fact</text>
+
+<path class="ln" d="M410,132 V70" marker-end="url(#memors-idea-an)"/>
+<text class="mono tool tg" x="422" y="94">compact</text>
+<text class="t2" x="422" y="112">proposes work</text>
+<path class="ln" d="M550,66 V128" marker-end="url(#memors-idea-an)"/>
+<text class="mono tool tg" x="562" y="94">submit</text>
+<text class="t2" x="562" y="112">hands pages back</text>
+
+<path class="ln" d="M756,132 V70" marker-end="url(#memors-idea-an)"/>
+<text class="mono tool tg" x="768" y="94">search</text>
+<text class="t2" x="768" y="112">one ranked list</text>
+<path class="ln" d="M896,132 V70" marker-end="url(#memors-idea-an)"/>
+<text class="mono tool tg" x="908" y="94">read</text>
+<text class="t2" x="908" y="112">opens an address</text>
+
+<!-- ============ memors-mcp, on your computer ============ -->
+<rect class="panel" x="20" y="132" width="1040" height="434" rx="14"/>
+
+<text class="serif" x="44" y="172"><tspan class="tg">1</tspan><tspan dx="8">In, with its source</tspan></text>
+<path class="rule" d="M44,186.5 H344"/>
+<text class="serif" x="390" y="172"><tspan class="tg">2</tspan><tspan dx="8">Kept in one file</tspan></text>
+<path class="rule" d="M390,186.5 H690"/>
+<text class="serif" x="736" y="172"><tspan class="tg">3</tspan><tspan dx="8">Out, with source and reason</tspan></text>
+<path class="rule" d="M736,186.5 H1036"/>
+
+<!-- 1 · in -->
+<rect class="card" x="44" y="200" width="300" height="104" rx="10"/>
+<path class="rule" d="M58,252.5 H330"/>
+<path class="ig" d="M62,214 h10 l6,6 v18 h-16 z M72,214 v6 h6 M66,227 h8 M66,232 h8"/>
+<text class="lg b" x="92" y="223">Documents</text>
+<text class="t2" x="92" y="241">markdown; changes become revisions</text>
+<circle class="ig" cx="70" cy="278" r="9"/>
+<path class="ig" d="M66,278 l3,3 l5,-6"/>
+<text class="lg b" x="92" y="275">Facts</text>
+<text class="t2" x="92" y="293">a single statement, with evidence</text>
+
+<text class="mono tool tg" x="44" y="332">supersedes</text>
+<text class="t2" x="44" y="350">a correction keeps the old fact as history</text>
+<text class="mono tool tg" x="44" y="378">forget</text>
+<text class="t2" x="44" y="396">retires a record, and keeps the reason</text>
+
+<rect class="hero" x="44" y="414" width="300" height="68" rx="10"/>
+<text class="b" x="58" y="436">Every record carries its provenance</text>
+<rect class="pill" x="58" y="446" width="66" height="24" rx="12"/>
+<text x="91" y="462.500" text-anchor="middle">source</text>
+<rect class="pill-c" x="132" y="446" width="94" height="24" rx="12"/>
+<text class="tc" x="179" y="462.500" text-anchor="middle">trust level</text>
+<rect class="pill" x="234" y="446" width="60" height="24" rx="12"/>
+<text x="264" y="462.500" text-anchor="middle">dates</text>
+
+<!-- backbone: in -> store -> out -->
+<path class="lg2" d="M345,448 H465" marker-end="url(#memors-idea-ag)"/>
+<path class="lg2" d="M611,448 H731" marker-end="url(#memors-idea-ag)"/>
+
+<!-- 2 · kept -->
+<rect class="card" x="390" y="200" width="300" height="100" rx="10"/>
+<text class="lg b" x="406" y="224">Kept tidy by the agent</text>
+<text class="t2" x="406" y="245">The server proposes the work; the agent</text>
+<text class="t2" x="406" y="263">writes the pages and hands them back.</text>
+<text class="b tg" x="406" y="286">The server itself never calls an LLM.</text>
+
+<text class="b xl" x="540" y="336" text-anchor="middle">One SQLite file per knowledge base</text>
+<text class="mono t2" x="540" y="358" text-anchor="middle">~/.memors-mcp/kb/&lt;name&gt;.db</text>
+
+<path class="hero" d="M470,404 v84 a70,13 0 0 0 140,0 v-84"/>
+<ellipse class="hero" cx="540" cy="404" rx="70" ry="13"/>
+<text x="540" y="446" text-anchor="middle">documents · facts</text>
+<text x="540" y="465" text-anchor="middle">pages · history</text>
+
+<!-- 3 · out (read upwards: arms, fusion, result) -->
+<rect class="hero" x="736" y="200" width="300" height="164" rx="10"/>
+<text class="lg b" x="752" y="224">Every result carries</text>
+<text class="t2" x="752" y="252">address</text>
+<text class="mono tg" x="816" y="252">memo://chunk/&lt;n&gt;</text>
+<path class="rule" d="M752,262.5 H1020"/>
+<text class="t2" x="752" y="280">source</text>
+<text x="816" y="280">document, version, date fetched</text>
+<path class="rule" d="M752,290.500 H1020"/>
+<text class="t2" x="752" y="308">trust</text>
+<text class="mono tc" x="816" y="308">agent · user · curated</text>
+<path class="rule" d="M752,318.500 H1020"/>
+<text class="t2" x="752" y="336">why</text>
+<text x="816" y="336">rank in each arm, on <tspan class="mono tg">explain</tspan></text>
+
+<path class="lg2" d="M766,396 V369" marker-end="url(#memors-idea-ag)"/>
+<text class="t2" x="782" y="385">fused into one ranked list</text>
+
+<rect class="card" x="736" y="396" width="300" height="100" rx="10"/>
+<text class="lg b" x="752" y="418">Retrieval arms</text>
+<text class="t2" x="1020" y="418" text-anchor="end">dashed: when routed</text>
+<rect class="pill" x="752" y="428" width="78" height="24" rx="12"/>
+<text class="mono" x="791" y="444.5" text-anchor="middle">keyword</text>
+<rect class="pill" x="838" y="428" width="62" height="24" rx="12"/>
+<text class="mono" x="869" y="444.5" text-anchor="middle">exact</text>
+<rect class="pill" x="908" y="428" width="86" height="24" rx="12"/>
+<text class="mono" x="951" y="444.5" text-anchor="middle">semantic</text>
+<rect class="pill" x="752" y="460" width="54" height="24" rx="12"/>
+<text class="mono" x="779" y="476.5" text-anchor="middle">fact</text>
+<rect class="pill-d" x="814" y="460" width="70" height="24" rx="12"/>
+<text class="mono" x="849" y="476.5" text-anchor="middle">entity</text>
+<rect class="pill-d" x="892" y="460" width="62" height="24" rx="12"/>
+<text class="mono" x="923" y="476.5" text-anchor="middle">graph</text>
+
+<!-- where it lives -->
+<path class="rule" d="M44,516.500 H1036"/>
+<text class="cap tg" x="44" y="546">ON YOUR COMPUTER</text>
+<text class="t2" x="226" y="546">The only outbound network call is the one-time embedding-model download; after that, nothing leaves the machine.</text>
+
+<!-- ============ the human ============ -->
+<path class="ln" d="M64,566 V628" marker-end="url(#memors-idea-an)"/>
+<text class="mono tool" x="76" y="594">memors-mcp ui</text>
+<text class="t2" x="76" y="612">a read-only web page</text>
+<path class="ln" d="M320,566 V628" marker-end="url(#memors-idea-an)"/>
+<text class="tool" x="332" y="594">the terminal</text>
+<text class="t2" x="332" y="612">same search, same numbers</text>
+<path class="ln" d="M576,566 V628" marker-end="url(#memors-idea-an)"/>
+<text class="mono tool" x="588" y="594">export --md</text>
+<text class="t2" x="588" y="612">markdown with provenance</text>
+<path class="lc" d="M832,632 V570" marker-end="url(#memors-idea-ac)"/>
+<text class="mono tool tc" x="844" y="594">promote</text>
+<text class="tc" x="844" y="612">only a human can raise trust</text>
+
+<rect class="panel" x="20" y="632" width="1040" height="56" rx="12"/>
+<circle class="ic" cx="56" cy="652" r="7"/>
+<path class="ic" d="M43,676 c0,-9 6,-13 13,-13 s13,4 13,13"/>
+<text class="serif" x="84" y="667">You</text>
+<text class="lg t2" x="134" y="666">read the same knowledge base your way, and decide what counts as reliable</text>
+</svg>

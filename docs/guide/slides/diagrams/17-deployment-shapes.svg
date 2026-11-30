@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 528 440" data-svggod="1" font-family="Inter, system-ui, sans-serif">
+  <title>Two ways to run memors-mcp</title>
+  <desc>Left, a copy per session, two assistant sessions each start their own memors-mcp serve, and both copies open the same knowledge base. Right, one shared server, the two sessions connect to a single long-running memors-mcp serve --http, which alone opens the knowledge base.</desc>
+  <style>@media (prefers-color-scheme: dark){.f-af{fill:#1a302a}.f-at{fill:#78c4ae}.f-bg{fill:#0f1214}.f-ed{fill:#78c4ae}.f-mu{fill:#b4bab7}.f-nf{fill:#161a1d}.f-tx{fill:#eceeec}.s-ed{stroke:#78c4ae}.s-mu{stroke:#b4bab7}.s-ns{stroke:#6f787c}}</style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#1f5c4f" class="f-ed"/></marker>
+  </defs>
+  <rect x="0" y="0" width="528" height="440" fill="#faf8f4" class="f-bg"/>
+  <g id="group-per">
+    <rect x="24" y="24" width="208" height="392" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="36" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">A copy per session</text>
+  </g>
+  <g id="group-shared">
+    <rect x="296" y="24" width="208" height="392" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="308" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">One shared server</text>
+  </g>
+  <g id="node-p-s">
+    <rect x="56" y="64" width="144" height="80" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="56" y1="80" x2="200" y2="80" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="128" y="117.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Two sessions</text>
+  </g>
+  <g id="node-p-e">
+    <rect x="48" y="192" width="160" height="80" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="128" y="226.82">Two copies of</tspan><tspan x="128" y="248.82">serve</tspan></text>
+  </g>
+  <g id="node-p-kb">
+    <path d="M40 328 A88 8 0 0 1 216 328 L216 392 A88 8 0 0 1 40 392 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <path d="M40 328 A88 8 0 0 0 216 328" fill="none" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="128" y="371.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Knowledge base</text>
+  </g>
+  <g id="node-s-s">
+    <rect x="328" y="64" width="144" height="80" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="328" y1="80" x2="472" y2="80" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="400" y="117.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Two sessions</text>
+  </g>
+  <g id="node-s-srv">
+    <rect x="312" y="200" width="176" height="64" rx="10" fill="#dcebe5" stroke="#8c8678" stroke-width="1.5" class="f-af s-ns"/>
+    <text x="400" y="237.82" text-anchor="middle" font-size="16" fill="#184a3f" class="f-at">One serve --http</text>
+  </g>
+  <g id="node-s-kb">
+    <path d="M312 328 A88 8 0 0 1 488 328 L488 392 A88 8 0 0 1 312 392 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <path d="M312 328 A88 8 0 0 0 488 328" fill="none" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="400" y="371.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Knowledge base</text>
+  </g>
+  <g id="edge-p-s--p-e">
+    <path d="M128 144 L128 192" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="170.9" y="172.73" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">each starts</text>
+  </g>
+  <g id="edge-p-e--p-kb">
+    <path d="M128 272 L128 320" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-s-s--s-srv">
+    <path d="M400 144 L400 200" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="432.91" y="176.73" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">connect</text>
+  </g>
+  <g id="edge-s-srv--s-kb">
+    <path d="M400 264 L400 320" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+</svg>

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 256" data-svggod="1" font-family="Inter, system-ui, sans-serif">
+  <title>A fact, its correction and two as_of questions</title>
+  <desc>An invented example. On 10 January the fact that the API limit is 100 per minute is recorded. A question with as_of 1 March answers 100. On 3 April a correction records 200 per minute and supersedes the old fact, which is kept as history. A question with as_of 1 May answers 200.</desc>
+  <style>@media (prefers-color-scheme: dark){.f-af{fill:#1a302a}.f-at{fill:#78c4ae}.f-bg{fill:#0f1214}.f-mu{fill:#b4bab7}.f-nf{fill:#161a1d}.f-tx{fill:#eceeec}.s-ed{stroke:#78c4ae}.s-mu{stroke:#b4bab7}.s-ns{stroke:#6f787c}}</style>
+  <rect x="0" y="0" width="880" height="256" fill="#faf8f4" class="f-bg"/>
+  <g id="group-before">
+    <rect x="24" y="24" width="400" height="205" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="36" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">100 is current</text>
+  </g>
+  <g id="group-after">
+    <rect x="456" y="24" width="400" height="205" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="468" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">200 is current, 100 is history</text>
+  </g>
+  <g id="axis">
+    <line x1="112" y1="93" x2="792" y2="93" stroke="#1f5c4f" stroke-width="1.5" stroke-linecap="round" class="s-ed"/>
+  </g>
+  <g id="node-old">
+    <line x1="136" y1="93" x2="136" y2="117" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <circle cx="136" cy="93" r="5" fill="#faf8f4" stroke="#8c8678" stroke-width="1.5" class="f-bg s-ns"/>
+    <text x="136" y="77.23" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">10 Jan</text>
+    <rect x="40" y="117" width="192" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="136" y="151.82">remember: limit is</tspan><tspan x="136" y="173.82">100</tspan></text>
+  </g>
+  <g id="node-ask-old">
+    <line x1="336" y1="93" x2="336" y2="117" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <circle cx="336" cy="93" r="5" fill="#faf8f4" stroke="#8c8678" stroke-width="1.5" class="f-bg s-ns"/>
+    <text x="336" y="77.23" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">1 Mar</text>
+    <rect x="264" y="117" width="144" height="96" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="264" y1="133" x2="408" y2="133" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="336" y="167.82">as_of 1 Mar</tspan><tspan x="336" y="189.82">answers 100</tspan></text>
+  </g>
+  <g id="node-new">
+    <line x1="568" y1="93" x2="568" y2="117" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <circle cx="568" cy="93" r="5" fill="#faf8f4" stroke="#8c8678" stroke-width="1.5" class="f-bg s-ns"/>
+    <text x="568" y="77.23" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">3 Apr</text>
+    <rect x="472" y="117" width="192" height="80" rx="8" fill="#dcebe5" stroke="#8c8678" stroke-width="1.5" class="f-af s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#184a3f" class="f-at"><tspan x="568" y="151.82">supersedes: limit is</tspan><tspan x="568" y="173.82">200</tspan></text>
+  </g>
+  <g id="node-ask-new">
+    <line x1="768" y1="93" x2="768" y2="117" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <circle cx="768" cy="93" r="5" fill="#faf8f4" stroke="#8c8678" stroke-width="1.5" class="f-bg s-ns"/>
+    <text x="768" y="77.23" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">1 May</text>
+    <rect x="696" y="117" width="144" height="96" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="696" y1="133" x2="840" y2="133" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="768" y="167.82">as_of 1 May</tspan><tspan x="768" y="189.82">answers 200</tspan></text>
+  </g>
+</svg>

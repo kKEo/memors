@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 784 216" data-svggod="1" font-family="Inter, system-ui, sans-serif">
+  <title>Four steps to a first answer</title>
+  <desc>Four steps in a row. Install memors-mcp, connect a client such as Claude Code to it, save something into the knowledge base, then ask about it and get an answer with its source.</desc>
+  <style>@media (prefers-color-scheme: dark){.f-af{fill:#1a302a}.f-at{fill:#78c4ae}.f-bg{fill:#0f1214}.f-ed{fill:#78c4ae}.f-nf{fill:#161a1d}.f-tx{fill:#eceeec}.s-ed{stroke:#78c4ae}.s-ns{stroke:#6f787c}}</style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#1f5c4f" class="f-ed"/></marker>
+  </defs>
+  <rect x="0" y="0" width="784" height="216" fill="#faf8f4" class="f-bg"/>
+  <g id="node-install" data-step="1">
+    <rect x="24" y="24" width="96" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="72" y="61.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Install</text>
+    <circle cx="24" cy="24" r="9" fill="#dcebe5" data-badge="1" class="f-af"/>
+    <text x="24" y="28.73" text-anchor="middle" font-size="13" fill="#184a3f" class="f-at">1</text>
+  </g>
+  <g id="node-connect" data-step="2">
+    <rect x="168" y="24" width="176" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="256" y="61.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Connect a client</text>
+    <circle cx="168" cy="24" r="9" fill="#dcebe5" data-badge="2" class="f-af"/>
+    <text x="168" y="28.73" text-anchor="middle" font-size="13" fill="#184a3f" class="f-at">2</text>
+  </g>
+  <g id="node-save" data-step="3">
+    <rect x="392" y="24" width="176" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="480" y="61.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Save something</text>
+    <circle cx="392" cy="24" r="9" fill="#dcebe5" data-badge="3" class="f-af"/>
+    <text x="392" y="28.73" text-anchor="middle" font-size="13" fill="#184a3f" class="f-at">3</text>
+  </g>
+  <g id="node-ask" data-step="4">
+    <rect x="616" y="24" width="144" height="64" rx="8" fill="#dcebe5" stroke="#8c8678" stroke-width="1.5" class="f-af s-ns"/>
+    <text x="688" y="61.82" text-anchor="middle" font-size="16" fill="#184a3f" class="f-at">Ask about it</text>
+    <circle cx="616" cy="24" r="9" fill="#dcebe5" data-badge="4" class="f-af"/>
+    <text x="616" y="28.73" text-anchor="middle" font-size="13" fill="#184a3f" class="f-at">4</text>
+  </g>
+  <g id="edge-install--connect">
+    <path d="M120 56 L168 56" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-connect--save">
+    <path d="M344 56 L392 56" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-save--ask">
+    <path d="M568 56 L616 56" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="steps">
+    <g id="step-1">
+      <circle cx="33" cy="113" r="9" fill="#dcebe5" data-badge="1" class="f-af"/>
+      <text x="33" y="117.73" text-anchor="middle" font-size="13" fill="#184a3f" class="f-at">1</text>
+      <text x="52" y="117.73" font-size="13" fill="#171a1f" class="f-tx">Install with Homebrew on a Mac with Apple silicon, or unpack a release archive.</text>
+    </g>
+    <g id="step-2">
+      <circle cx="33" cy="139" r="9" fill="#dcebe5" data-badge="2" class="f-af"/>
+      <text x="33" y="143.73" text-anchor="middle" font-size="13" fill="#184a3f" class="f-at">2</text>
+      <text x="52" y="143.73" font-size="13" fill="#171a1f" class="f-tx">Register memors-mcp in Claude Code or Claude Desktop and name the knowledge base.</text>
+    </g>
+    <g id="step-3">
+      <circle cx="33" cy="165" r="9" fill="#dcebe5" data-badge="3" class="f-af"/>
+      <text x="33" y="169.73" text-anchor="middle" font-size="13" fill="#184a3f" class="f-at">3</text>
+      <text x="52" y="169.73" font-size="13" fill="#171a1f" class="f-tx">Ask the assistant to remember a note or a document.</text>
+    </g>
+    <g id="step-4">
+      <circle cx="33" cy="191" r="9" fill="#dcebe5" data-badge="4" class="f-af"/>
+      <text x="33" y="195.73" text-anchor="middle" font-size="13" fill="#184a3f" class="f-at">4</text>
+      <text x="52" y="195.73" font-size="13" fill="#171a1f" class="f-tx">Ask a question; the answer comes back with its source.</text>
+    </g>
+  </g>
+</svg>

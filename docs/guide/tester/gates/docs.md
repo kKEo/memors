@@ -46,8 +46,10 @@ no longer produces.
 ## Building the guides
 
 ```bash
-make docs                       # docs-check, then all three books into site/
+make docs                       # docs-check, then the three books and the slide deck into site/
+make docs-site                  # the same, then serves site/ with the landing page on http://127.0.0.1:8000/
 make docs-serve BOOK=tester     # live preview of one book
+make slides-diagrams            # redraw the slide deck's pictures with svggod (after changing a spec)
 ```
 
 The books are plain GitBook-compatible markdown. mdBook builds them in CI. Only chapters listed

@@ -1,0 +1,20 @@
+# Read by mdBook in CI (make docs); GitBook ignores this file.
+[book]
+title = "memors-mcp in slides"
+description = "The concept of memors-mcp as a slide deck: one idea and one diagram per page."
+authors = ["memors-mcp contributors"]
+language = "en"
+src = "."
+
+[build]
+build-dir = "../../../site/slides"
+create-missing = false
+
+[output.html]
+git-repository-url = "https://github.com/kKEo/memors"
+edit-url-template = "https://github.com/kKEo/memors/edit/master/docs/guide/slides/{path}"
+site-url = "/memors/slides/"
+additional-css = ["slides.css"]
+
+[output.html.search]
+enable = true

@@ -1,0 +1,41 @@
+# The slide deck's diagram theme: the landing page's palette (paper, ink, forest
+# green) at slide size. Check it with: svggod theme check svggod-theme
+version = 1
+name = "memors-slides"
+description = "memors-mcp slides: paper ground, ink lines, forest green accent"
+
+[font]
+family = ["Inter", "system-ui", "sans-serif"]
+size = 16
+small = 13
+
+[line]
+width = 1.5
+thin = 1.2
+corner = 10
+box_corner = 8
+
+# Colours of the landing page's picture (docs/guide/memors-idea.svg): white
+# panels with soft warm outlines, forest-green lines, a green-wash box for the
+# thing a slide is about, clay-wash notes.
+[light]
+background = "#faf8f4"
+text = "#171a1f"
+muted = "#4a4f57"
+node_fill = "#ffffff"
+node_stroke = "#8c8678"
+accent_fill = "#dcebe5"
+accent_text = "#184a3f"
+note_fill = "#fbf1ea"
+edge = "#1f5c4f"
+
+[dark]
+background = "#0f1214"
+text = "#eceeec"
+muted = "#b4bab7"
+node_fill = "#161a1d"
+node_stroke = "#6f787c"
+accent_fill = "#1a302a"
+accent_text = "#78c4ae"
+note_fill = "#2a1c14"
+edge = "#78c4ae"

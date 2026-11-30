@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 944 328" data-svggod="1" font-family="Inter, system-ui, sans-serif">
+  <title>What leaves your computer</title>
+  <desc>On your computer, memors-mcp keeps the knowledge base in owner-only files and downloads its embedding model from Hugging Face once. The optional MemoRS Tray app checks GitHub for updates daily and its Ask feature sends the question and retrieved passages to the model provider. The assistant app also sends what it reads to its model provider.</desc>
+  <style>@media (prefers-color-scheme: dark){.f-af{fill:#1a302a}.f-at{fill:#78c4ae}.f-bg{fill:#0f1214}.f-ed{fill:#78c4ae}.f-mu{fill:#b4bab7}.f-nf{fill:#161a1d}.f-tx{fill:#eceeec}.s-ed{stroke:#78c4ae}.s-mu{stroke:#b4bab7}.s-ns{stroke:#6f787c}}</style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#1f5c4f" class="f-ed"/></marker>
+    <marker id="arrow-start" markerWidth="10" markerHeight="8" refX="0" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 4L10 8Z" fill="#1f5c4f" class="f-ed"/></marker>
+  </defs>
+  <rect x="0" y="0" width="944" height="328" fill="#faf8f4" class="f-bg"/>
+  <g id="group-local">
+    <rect x="24" y="32" width="608" height="272" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="36" y="56.73" font-size="13" fill="#4a4f57" class="f-mu">Your computer</text>
+  </g>
+  <g id="node-app">
+    <rect x="48" y="72" width="144" height="80" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="48" y1="88" x2="192" y2="88" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="120" y="125.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Assistant app</text>
+  </g>
+  <g id="node-memors">
+    <rect x="248" y="80" width="144" height="64" rx="10" fill="#dcebe5" stroke="#8c8678" stroke-width="1.5" class="f-af s-ns"/>
+    <text x="320" y="117.82" text-anchor="middle" font-size="16" fill="#184a3f" class="f-at">memors-mcp</text>
+  </g>
+  <g id="node-file">
+    <path d="M440 80 A88 8 0 0 1 616 80 L616 144 A88 8 0 0 1 440 144 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <path d="M440 80 A88 8 0 0 0 616 80" fill="none" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="528" y="123.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Owner-only files</text>
+  </g>
+  <g id="node-tray">
+    <rect x="40" y="184" width="160" height="96" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="40" y1="200" x2="200" y2="200" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="120" y="234.82">MemoRS Tray</tspan><tspan x="120" y="256.82">(optional)</tspan></text>
+  </g>
+  <g id="node-hf">
+    <rect x="760" y="24" width="160" height="64" rx="5" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" stroke-dasharray="6 4" class="f-nf s-ns"/>
+    <text x="840" y="61.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Hugging Face</text>
+  </g>
+  <g id="node-provider">
+    <rect x="760" y="120" width="160" height="64" rx="5" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" stroke-dasharray="6 4" class="f-nf s-ns"/>
+    <text x="840" y="157.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Model provider</text>
+  </g>
+  <g id="node-github">
+    <rect x="792" y="216" width="96" height="64" rx="5" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" stroke-dasharray="6 4" class="f-nf s-ns"/>
+    <text x="840" y="253.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">GitHub</text>
+  </g>
+  <g id="edge-app--memors">
+    <path d="M192 112 L248 112" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-start="url(#arrow-start)" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-memors--file">
+    <path d="M392 112 L440 112" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-memors--hf">
+    <path d="M392 96 L432 96 L432 56 L760 56" fill="none" stroke="#1f5c4f" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="514" y="47.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">model, once</text>
+  </g>
+  <g id="edge-app--provider">
+    <path d="M192 136 L240 136 L240 160 L736 160 L736 136 L760 136" fill="none" stroke="#1f5c4f" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="687.29" y="152.73" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">what it reads</text>
+  </g>
+  <g id="edge-tray--provider">
+    <path d="M200 200 L480 200 L480 168 L760 168" fill="none" stroke="#1f5c4f" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="340" y="191.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">Ask</text>
+  </g>
+  <g id="edge-tray--github">
+    <path d="M200 232 L496 232 L496 248 L792 248" fill="none" stroke="#1f5c4f" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="348" y="223.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">daily update check</text>
+  </g>
+</svg>

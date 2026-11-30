@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 632 456" data-svggod="1" font-family="Inter, system-ui, sans-serif">
+  <title>Compaction between the assistant and memors-mcp</title>
+  <desc>The assistant calls compact and memors-mcp returns work items with the material for each. The assistant writes a page or makes a decision, submits it as a dry run and gets back a diff and checks. It then submits for real, and memors-mcp stores the page as derived together with the passages it cites.</desc>
+  <style>@media (prefers-color-scheme: dark){.f-af{fill:#1a302a}.f-at{fill:#78c4ae}.f-bg{fill:#0f1214}.f-ed{fill:#78c4ae}.f-nf{fill:#161a1d}.f-tx{fill:#eceeec}.s-ed{stroke:#78c4ae}.s-mu{stroke:#b4bab7}.s-ns{stroke:#6f787c}}</style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#1f5c4f" class="f-ed"/></marker>
+  </defs>
+  <rect x="0" y="0" width="632" height="456" fill="#faf8f4" class="f-bg"/>
+  <g id="node-assistant">
+    <line x1="80" y1="104" x2="80" y2="432" stroke="#4a4f57" stroke-width="1.2" stroke-dasharray="4 4" class="s-mu"/>
+    <rect x="24" y="24" width="112" height="80" rx="10" fill="#dcebe5" stroke="#8c8678" stroke-width="1.5" class="f-af s-ns"/>
+    <line x1="24" y1="40" x2="136" y2="40" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="80" y="77.82" text-anchor="middle" font-size="16" fill="#184a3f" class="f-at">Assistant</text>
+  </g>
+  <g id="node-memors">
+    <line x1="312" y1="104" x2="312" y2="432" stroke="#4a4f57" stroke-width="1.2" stroke-dasharray="4 4" class="s-mu"/>
+    <rect x="240" y="40" width="144" height="64" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="312" y="77.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">memors-mcp</text>
+  </g>
+  <g id="node-kb">
+    <line x1="520" y1="104" x2="520" y2="432" stroke="#4a4f57" stroke-width="1.2" stroke-dasharray="4 4" class="s-mu"/>
+    <path d="M432 32 A88 8 0 0 1 608 32 L608 96 A88 8 0 0 1 432 96 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <path d="M432 32 A88 8 0 0 0 608 32" fill="none" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="520" y="75.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Knowledge base</text>
+  </g>
+  <g id="edge-propose">
+    <path d="M80 144 L312 144" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="196" y="135.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">compact</text>
+  </g>
+  <g id="edge-items">
+    <path d="M312 184 L80 184" fill="none" stroke="#1f5c4f" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="196" y="175.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">work items</text>
+  </g>
+  <g id="edge-write">
+    <path d="M80 224 L112 224 L112 240 L80 240" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="169.77" y="236.73" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">write or decide</text>
+  </g>
+  <g id="edge-dry">
+    <path d="M80 280 L312 280" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="196" y="271.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">submit, dry_run</text>
+  </g>
+  <g id="edge-diff">
+    <path d="M312 320 L80 320" fill="none" stroke="#1f5c4f" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="196" y="311.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">diff and checks</text>
+  </g>
+  <g id="edge-hand">
+    <path d="M80 360 L312 360" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="196" y="351.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">submit</text>
+  </g>
+  <g id="edge-store">
+    <path d="M312 400 L520 400" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="416" y="391.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">derived page</text>
+  </g>
+</svg>

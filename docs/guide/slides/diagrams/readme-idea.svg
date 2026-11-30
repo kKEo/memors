@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 240" data-svggod="1" font-family="Inter, system-ui, sans-serif">
+  <title>The idea of memors-mcp</title>
+  <desc>An AI assistant saves documents and facts to memors-mcp and searches it. memors-mcp keeps everything in one file on your computer and returns answers with their source and a reason. You read the same knowledge base yourself.</desc>
+  <style>@media (prefers-color-scheme: dark){.f-af{fill:#1a302a}.f-at{fill:#78c4ae}.f-bg{fill:#0f1214}.f-ed{fill:#78c4ae}.f-nf{fill:#161a1d}.f-no{fill:#2a1c14}.f-tx{fill:#eceeec}.s-ed{stroke:#78c4ae}.s-mu{stroke:#b4bab7}.s-ns{stroke:#6f787c}}</style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#1f5c4f" class="f-ed"/></marker>
+    <marker id="arrow-start" markerWidth="10" markerHeight="8" refX="0" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 4L10 8Z" fill="#1f5c4f" class="f-ed"/></marker>
+  </defs>
+  <rect x="0" y="0" width="752" height="240" fill="#faf8f4" class="f-bg"/>
+  <g id="node-assistant">
+    <rect x="24" y="40" width="128" height="80" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="24" y1="56" x2="152" y2="56" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="88" y="93.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">AI assistant</text>
+  </g>
+  <g id="node-memors">
+    <rect x="312" y="96" width="144" height="64" rx="10" fill="#dcebe5" stroke="#8c8678" stroke-width="1.5" class="f-af s-ns"/>
+    <text x="384" y="133.82" text-anchor="middle" font-size="16" fill="#184a3f" class="f-at">memors-mcp</text>
+  </g>
+  <g id="node-file">
+    <path d="M552 88 A88 8 0 0 1 728 88 L728 168 A88 8 0 0 1 552 168 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <path d="M552 88 A88 8 0 0 0 728 88" fill="none" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="640" y="128.82">One file on your</tspan><tspan x="640" y="150.82">computer</tspan></text>
+  </g>
+  <g id="node-you">
+    <rect x="40" y="152" width="96" height="64" rx="32" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="88" y="189.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">You</text>
+  </g>
+  <g id="edge-assistant--memors">
+    <path d="M152 88 L232 88 L232 112 L312 112" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-start="url(#arrow-start)" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="252" y="129.59" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">saves, asks</text>
+  </g>
+  <g id="edge-memors--file">
+    <path d="M456 128 L552 128" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="504" y="119.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">keeps</text>
+  </g>
+  <g id="edge-you--memors">
+    <path d="M136 184 L224 184 L224 144 L312 144" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-start="url(#arrow-start)" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="280.16" y="178.73" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">reads, corrects</text>
+  </g>
+  <g id="note-1">
+    <line x1="384" y1="72" x2="384" y2="96" stroke="#4a4f57" stroke-width="1.2" stroke-dasharray="2 3" class="s-mu"/>
+    <rect x="288" y="24" width="192" height="48" rx="5" fill="#fbf1ea" stroke="#4a4f57" stroke-width="1.2" class="f-no s-mu"/>
+    <text text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx"><tspan x="384" y="44.23">Every answer carries its</tspan><tspan x="384" y="61.23">source and a reason</tspan></text>
+  </g>
+</svg>

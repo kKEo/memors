@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 400" data-svggod="1" font-family="Inter, system-ui, sans-serif">
+  <title>The ten tools by purpose</title>
+  <desc>The ten tools of memors-mcp in four bands. Put in holds ingest and remember. Get out holds search, read and explore. Keep tidy holds forget, compact and submit. Oversee holds promote and status.</desc>
+  <style>@media (prefers-color-scheme: dark){.f-af{fill:#1a302a}.f-at{fill:#78c4ae}.f-bg{fill:#0f1214}.f-mu{fill:#b4bab7}.f-nf{fill:#161a1d}.f-tx{fill:#eceeec}.s-mu{stroke:#b4bab7}.s-ns{stroke:#6f787c}}</style>
+  <rect x="0" y="0" width="768" height="400" fill="#faf8f4" class="f-bg"/>
+  <g id="group-put">
+    <rect x="24" y="24" width="160" height="352" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="36" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">Put in</text>
+  </g>
+  <g id="group-get">
+    <rect x="232" y="24" width="128" height="352" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="244" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">Get out</text>
+  </g>
+  <g id="group-tidy">
+    <rect x="408" y="24" width="144" height="352" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="420" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">Keep tidy</text>
+  </g>
+  <g id="group-oversee">
+    <rect x="600" y="24" width="144" height="352" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="612" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">Oversee</text>
+  </g>
+  <g id="node-ingest">
+    <rect x="56" y="120" width="96" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="104" y="157.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">ingest</text>
+  </g>
+  <g id="node-remember">
+    <rect x="40" y="232" width="128" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="104" y="269.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">remember</text>
+  </g>
+  <g id="node-search">
+    <rect x="248" y="64" width="96" height="64" rx="8" fill="#dcebe5" stroke="#8c8678" stroke-width="1.5" class="f-af s-ns"/>
+    <text x="296" y="101.82" text-anchor="middle" font-size="16" fill="#184a3f" class="f-at">search</text>
+  </g>
+  <g id="node-read">
+    <rect x="248" y="176" width="96" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="296" y="213.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">read</text>
+  </g>
+  <g id="node-explore">
+    <rect x="248" y="288" width="96" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="296" y="325.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">explore</text>
+  </g>
+  <g id="node-forget">
+    <rect x="432" y="64" width="96" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="480" y="101.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">forget</text>
+  </g>
+  <g id="node-compact">
+    <rect x="424" y="176" width="112" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="480" y="213.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">compact</text>
+  </g>
+  <g id="node-submit">
+    <rect x="432" y="288" width="96" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="480" y="325.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">submit</text>
+  </g>
+  <g id="node-promote">
+    <rect x="616" y="120" width="112" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="672" y="157.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">promote</text>
+  </g>
+  <g id="node-status">
+    <rect x="624" y="232" width="96" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="672" y="269.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">status</text>
+  </g>
+</svg>

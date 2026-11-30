@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 912 304" data-svggod="1" font-family="Inter, system-ui, sans-serif">
+  <title>When the graph joins a search</title>
+  <desc>Every question goes to the text arms. A routing check asks whether the question names two or more known things or asks how a known thing relates. If yes, the entity arm and the graph arm also run over the mention graph and vote in the same rank fusion. If no, only the text arms run. The explore tool walks the same mention graph by hand.</desc>
+  <style>@media (prefers-color-scheme: dark){.f-af{fill:#1a302a}.f-at{fill:#78c4ae}.f-bg{fill:#0f1214}.f-ed{fill:#78c4ae}.f-mu{fill:#b4bab7}.f-nf{fill:#161a1d}.f-tx{fill:#eceeec}.s-ed{stroke:#78c4ae}.s-mu{stroke:#b4bab7}.s-ns{stroke:#6f787c}}</style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#1f5c4f" class="f-ed"/></marker>
+  </defs>
+  <rect x="0" y="0" width="912" height="304" fill="#faf8f4" class="f-bg"/>
+  <g id="group-structural">
+    <rect x="520" y="48" width="160" height="216" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="532" y="72.73" font-size="13" fill="#4a4f57" class="f-mu">Structural arms</text>
+  </g>
+  <g id="node-question">
+    <rect x="24" y="72" width="112" height="80" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="24" y1="88" x2="136" y2="88" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="80" y="125.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Question</text>
+  </g>
+  <g id="node-text">
+    <rect x="272" y="24" width="128" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="336" y="61.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Text arms</text>
+  </g>
+  <g id="node-route">
+    <polygon points="336,120 424,168 336,216 248,168" fill="#dcebe5" stroke="#8c8678" stroke-width="1.5" class="f-af s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#184a3f" class="f-at"><tspan x="336" y="162.82">About</tspan><tspan x="336" y="184.82">relations?</tspan></text>
+  </g>
+  <g id="node-entity">
+    <rect x="536" y="88" width="128" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="600" y="125.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Entity arm</text>
+  </g>
+  <g id="node-walk">
+    <rect x="536" y="184" width="128" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="600" y="221.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Graph arm</text>
+  </g>
+  <g id="node-mentions">
+    <path d="M776 176 A56 8 0 0 1 888 176 L888 256 A56 8 0 0 1 776 256 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <path d="M776 176 A56 8 0 0 0 888 176" fill="none" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="832" y="216.82">Mention</tspan><tspan x="832" y="238.82">graph</tspan></text>
+  </g>
+  <g id="node-fusion">
+    <rect x="784" y="56" width="96" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="832" y="90.82">Rank</tspan><tspan x="832" y="112.82">fusion</tspan></text>
+  </g>
+  <g id="node-explore">
+    <rect x="32" y="184" width="96" height="80" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="32" y1="200" x2="128" y2="200" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="80" y="237.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">explore</text>
+  </g>
+  <g id="edge-question--text">
+    <path d="M136 88 L208 88 L208 56 L272 56" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-question--route">
+    <path d="M136 136 L192 136 L192 168 L248 168" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-route--structural">
+    <path d="M424 168 L472 168 L472 152 L520 152" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="448" y="159.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">yes</text>
+  </g>
+  <g id="edge-text--fusion">
+    <path d="M400 72 L512 72 L512 40 L760 40 L760 72 L784 72" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-structural--fusion">
+    <path d="M680 120 L736 120 L736 96 L784 96" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-structural--mentions">
+    <path d="M680 184 L728 184 L728 216 L776 216" fill="none" stroke="#1f5c4f" stroke-width="1.5" stroke-dasharray="2 4" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="704" y="175.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">reads</text>
+  </g>
+  <g id="edge-explore--mentions">
+    <path d="M128 224 L512 224 L512 272 L752 272 L752 232 L776 232" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="320" y="241.59" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">walks by hand</text>
+  </g>
+</svg>

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 528" data-svggod="1" font-family="Inter, system-ui, sans-serif">
+  <title>A change passing through the gates</title>
+  <desc>A change enters the pull request gate, where contract and golden tests, the retrieval benchmark, living-system scenarios and the race detector with fuzz seeds all have to pass before it is merged. After the merge, a nightly run scores retrieval again with the real embedding model and publishes a report.</desc>
+  <style>@media (prefers-color-scheme: dark){.f-af{fill:#1a302a}.f-at{fill:#78c4ae}.f-bg{fill:#0f1214}.f-ed{fill:#78c4ae}.f-mu{fill:#b4bab7}.f-nf{fill:#161a1d}.f-tx{fill:#eceeec}.s-ed{stroke:#78c4ae}.s-mu{stroke:#b4bab7}.s-ns{stroke:#6f787c}}</style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#1f5c4f" class="f-ed"/></marker>
+  </defs>
+  <rect x="0" y="0" width="920" height="528" fill="#faf8f4" class="f-bg"/>
+  <g id="group-gate">
+    <rect x="184" y="24" width="224" height="480" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="196" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">Every pull request</text>
+  </g>
+  <g id="node-change">
+    <path d="M24 232 L136 232 L136 288 Q108 276 80 288 Q52 300 24 288 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="80" y="265.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">A change</text>
+  </g>
+  <g id="node-goldens">
+    <rect x="224" y="64" width="144" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="296" y="98.82">Contract and</tspan><tspan x="296" y="120.82">golden tests</tspan></text>
+  </g>
+  <g id="node-bench">
+    <rect x="232" y="176" width="128" height="80" rx="8" fill="#dcebe5" stroke="#8c8678" stroke-width="1.5" class="f-af s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#184a3f" class="f-at"><tspan x="296" y="210.82">Retrieval</tspan><tspan x="296" y="232.82">benchmark</tspan></text>
+  </g>
+  <g id="node-scenarios">
+    <rect x="216" y="288" width="160" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="296" y="322.82">Living-system</tspan><tspan x="296" y="344.82">scenarios</tspan></text>
+  </g>
+  <g id="node-race">
+    <rect x="200" y="400" width="192" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="296" y="434.82">Race detector and</tspan><tspan x="296" y="456.82">fuzz seeds</tspan></text>
+  </g>
+  <g id="node-merged">
+    <rect x="496" y="232" width="96" height="64" rx="15" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="544" y="269.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Merged</text>
+  </g>
+  <g id="node-nightly">
+    <path d="M704 232 L896 232 L896 288 Q848 276 800 288 Q752 300 704 288 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="800" y="265.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Real-model report</text>
+  </g>
+  <g id="edge-change--gate">
+    <path d="M136 264 L184 264" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-gate--merged">
+    <path d="M408 264 L496 264" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="452" y="255.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">all pass</text>
+  </g>
+  <g id="edge-merged--nightly">
+    <path d="M592 264 L704 264" fill="none" stroke="#1f5c4f" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="648" y="255.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">every night</text>
+  </g>
+</svg>

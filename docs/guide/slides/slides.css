@@ -1,0 +1,10 @@
+/* One slide per page: a wide column, a large title, one diagram, a few lines. */
+:root { --content-max-width: 980px; }
+.content main { font-size: 1.9rem; line-height: 1.5; }
+.content main h1 { font-size: 3.6rem; line-height: 1.1; margin-block: 0.2em 0.5em; letter-spacing: -0.01em; }
+.content main > p:first-of-type { font-size: 2.1rem; max-width: 46em; }
+.content main img { display: block; margin: 1.4em auto; max-width: 100%; max-height: 60vh; height: auto; }
+.content main ul { margin-top: 0.8em; }
+.content main li { margin: 0.3em 0; }
+/* The deck has no parts or sub-chapters: keep the contents list compact. */
+.sidebar .chapter li.chapter-item { line-height: 1.35; margin-block: 0.45em; }

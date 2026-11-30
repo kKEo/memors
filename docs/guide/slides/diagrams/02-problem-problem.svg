@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" data-svggod="1" font-family="Inter, system-ui, sans-serif">
+  <title>Without and with memors-mcp</title>
+  <desc>Without memors-mcp a new conversation starts blank, the assistant leans on a pile of notes, and its claims have no known source. With memors-mcp the assistant searches a knowledge base first, and every claim comes back with its source and date.</desc>
+  <style>@media (prefers-color-scheme: dark){.f-af{fill:#1a302a}.f-at{fill:#78c4ae}.f-bg{fill:#0f1214}.f-ed{fill:#78c4ae}.f-mu{fill:#b4bab7}.f-nf{fill:#161a1d}.f-tx{fill:#eceeec}.s-ed{stroke:#78c4ae}.s-mu{stroke:#b4bab7}.s-ns{stroke:#6f787c}}</style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#1f5c4f" class="f-ed"/></marker>
+  </defs>
+  <rect x="0" y="0" width="560" height="440" fill="#faf8f4" class="f-bg"/>
+  <g id="group-without">
+    <rect x="24" y="24" width="224" height="392" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="36" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">Without memors-mcp</text>
+  </g>
+  <g id="group-with">
+    <rect x="312" y="24" width="224" height="392" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="324" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">With memors-mcp</text>
+  </g>
+  <g id="node-w-start">
+    <rect x="40" y="64" width="192" height="80" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="40" y1="80" x2="232" y2="80" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="136" y="117.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">New conversation</text>
+  </g>
+  <g id="node-w-store">
+    <path d="M64 200 L208 200 L208 256 Q172 244 136 256 Q100 268 64 256 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="136" y="233.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Pile of notes</text>
+  </g>
+  <g id="node-w-claim">
+    <rect x="64" y="320" width="144" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="136" y="354.82">Claim, source</tspan><tspan x="136" y="376.82">unknown</tspan></text>
+  </g>
+  <g id="node-a-start">
+    <rect x="328" y="64" width="192" height="80" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="328" y1="80" x2="520" y2="80" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="424" y="117.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">New conversation</text>
+  </g>
+  <g id="node-a-store">
+    <path d="M336 200 A88 8 0 0 1 512 200 L512 264 A88 8 0 0 1 336 264 Z" fill="#dcebe5" stroke="#8c8678" stroke-width="1.5" class="f-af s-ns"/>
+    <path d="M336 200 A88 8 0 0 0 512 200" fill="none" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="424" y="243.82" text-anchor="middle" font-size="16" fill="#184a3f" class="f-at">Knowledge base</text>
+  </g>
+  <g id="node-a-claim">
+    <rect x="328" y="320" width="192" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="424" y="354.82">Claim with source</tspan><tspan x="424" y="376.82">and date</tspan></text>
+  </g>
+  <g id="edge-w-start--w-store">
+    <path d="M136 144 L136 200" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="167.25" y="176.73" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">rereads</text>
+  </g>
+  <g id="edge-w-store--w-claim">
+    <path d="M136 256 L136 320" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-a-start--a-store">
+    <path d="M424 144 L424 192" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="460.29" y="172.73" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">searches</text>
+  </g>
+  <g id="edge-a-store--a-claim">
+    <path d="M424 272 L424 320" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+</svg>

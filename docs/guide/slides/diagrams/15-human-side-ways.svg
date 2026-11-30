@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 560" data-svggod="1" font-family="Inter, system-ui, sans-serif">
+  <title>The human side of the knowledge base</title>
+  <desc>You reach the knowledge base in four ways - a read-only web page, search in the terminal, exported markdown files, and on macOS the optional menu-bar app MemoRS Tray. All of them show the same knowledge base the AI assistant uses.</desc>
+  <style>@media (prefers-color-scheme: dark){.f-af{fill:#1a302a}.f-at{fill:#78c4ae}.f-bg{fill:#0f1214}.f-ed{fill:#78c4ae}.f-mu{fill:#b4bab7}.f-nf{fill:#161a1d}.f-no{fill:#2a1c14}.f-tx{fill:#eceeec}.s-ed{stroke:#78c4ae}.s-mu{stroke:#b4bab7}.s-ns{stroke:#6f787c}}</style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#1f5c4f" class="f-ed"/></marker>
+    <marker id="arrow-start" markerWidth="10" markerHeight="8" refX="0" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 4L10 8Z" fill="#1f5c4f" class="f-ed"/></marker>
+  </defs>
+  <rect x="0" y="0" width="752" height="560" fill="#faf8f4" class="f-bg"/>
+  <g id="group-views">
+    <rect x="24" y="136" width="704" height="144" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="36" y="160.73" font-size="13" fill="#4a4f57" class="f-mu">Ways in</text>
+  </g>
+  <g id="node-you">
+    <rect x="312" y="24" width="96" height="64" rx="32" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="360" y="61.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">You</text>
+  </g>
+  <g id="node-ui">
+    <rect x="40" y="176" width="128" height="80" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="40" y1="192" x2="168" y2="192" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="104" y="229.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Web page</text>
+  </g>
+  <g id="node-term">
+    <rect x="200" y="176" width="112" height="80" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="200" y1="192" x2="312" y2="192" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="256" y="229.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Terminal</text>
+  </g>
+  <g id="node-export">
+    <path d="M344 184 L520 184 L520 240 Q476 228 432 240 Q388 252 344 240 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="432" y="217.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Markdown export</text>
+  </g>
+  <g id="node-tray">
+    <rect x="552" y="176" width="160" height="80" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="552" y1="192" x2="712" y2="192" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="632" y="229.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">MemoRS Tray</text>
+  </g>
+  <g id="node-kb">
+    <path d="M264 336 A88 8 0 0 1 440 336 L440 400 A88 8 0 0 1 264 400 Z" fill="#dcebe5" stroke="#8c8678" stroke-width="1.5" class="f-af s-ns"/>
+    <path d="M264 336 A88 8 0 0 0 440 336" fill="none" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="352" y="379.82" text-anchor="middle" font-size="16" fill="#184a3f" class="f-at">Knowledge base</text>
+  </g>
+  <g id="node-assistant">
+    <rect x="288" y="456" width="128" height="80" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="288" y1="472" x2="416" y2="472" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="352" y="509.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">AI assistant</text>
+  </g>
+  <g id="edge-you--ui">
+    <path d="M328 83.56 L328 152 L104 152 L104 176" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-you--term">
+    <path d="M344 88 L344 160 L256 160 L256 176" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-you--export">
+    <path d="M376 88 L376 160 L432 160 L432 184" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-you--tray">
+    <path d="M392 83.56 L392 152 L632 152 L632 176" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-ui--kb">
+    <path d="M104 256 L104 296 L280 296 L280 331.5" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-term--kb">
+    <path d="M256 256 L256 288 L296 288 L296 329.88" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-export--kb">
+    <path d="M432 240 L432 288 L408 288 L408 329.88" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-tray--kb">
+    <path d="M632 256 L632 296 L424 296 L424 331.5" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-kb--assistant">
+    <path d="M352 408 L352 456" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-start="url(#arrow-start)" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="396.35" y="436.73" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">saves, asks</text>
+  </g>
+  <g id="note-1">
+    <line x1="240" y1="368" x2="264" y2="368" stroke="#4a4f57" stroke-width="1.2" stroke-dasharray="2 3" class="s-mu"/>
+    <rect x="96" y="344" width="144" height="48" rx="5" fill="#fbf1ea" stroke="#4a4f57" stroke-width="1.2" class="f-no s-mu"/>
+    <text text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx"><tspan x="168" y="364.23">The same data the</tspan><tspan x="168" y="381.23">assistant uses</tspan></text>
+  </g>
+</svg>

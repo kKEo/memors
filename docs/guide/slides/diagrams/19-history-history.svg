@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 912 472" data-svggod="1" font-family="Inter, system-ui, sans-serif">
+  <title>The history of memors-mcp</title>
+  <desc>Seven milestones in three phases. Journal, a Go journal server in May 2026 and the first benchmark baseline in version 0.3.0 in September. Rebuild, version 1.0.0 on 2 October fixes the contract and versions 1.1 to 1.4 on 3 October add the graph index, pages and a web view. Reach, version 1.5.0 on 8 October brings the shared HTTP server and the tray, 1.6.4 on 18 October the living-system scenarios, and 1.7.1 on 30 November the Homebrew install.</desc>
+  <style>@media (prefers-color-scheme: dark){.f-af{fill:#1a302a}.f-at{fill:#78c4ae}.f-bg{fill:#0f1214}.f-mu{fill:#b4bab7}.f-nf{fill:#161a1d}.f-tx{fill:#eceeec}.s-ed{stroke:#78c4ae}.s-mu{stroke:#b4bab7}.s-ns{stroke:#6f787c}}</style>
+  <rect x="0" y="0" width="912" height="472" fill="#faf8f4" class="f-bg"/>
+  <g id="group-era1">
+    <rect x="24" y="24" width="416" height="189" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="36" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">Journal</text>
+  </g>
+  <g id="group-era2">
+    <rect x="472" y="24" width="416" height="189" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="484" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">Rebuild</text>
+  </g>
+  <g id="group-era3">
+    <rect x="24" y="253" width="624" height="189" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="36" y="277.73" font-size="13" fill="#4a4f57" class="f-mu">Reach</text>
+  </g>
+  <g id="axis">
+    <line x1="104" y1="93" x2="808" y2="93" stroke="#1f5c4f" stroke-width="1.5" stroke-linecap="round" class="s-ed"/>
+    <line x1="112" y1="322" x2="568" y2="322" stroke="#1f5c4f" stroke-width="1.5" stroke-linecap="round" class="s-ed"/>
+  </g>
+  <g id="node-journal">
+    <line x1="128" y1="93" x2="128" y2="117" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <circle cx="128" cy="93" r="5" fill="#faf8f4" stroke="#8c8678" stroke-width="1.5" class="f-bg s-ns"/>
+    <text x="128" y="77.23" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">May 2026</text>
+    <rect x="40" y="117" width="176" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="128" y="151.82">Journal server in</tspan><tspan x="128" y="173.82">Go</tspan></text>
+  </g>
+  <g id="node-baseline">
+    <line x1="336" y1="93" x2="336" y2="117" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <circle cx="336" cy="93" r="5" fill="#faf8f4" stroke="#8c8678" stroke-width="1.5" class="f-bg s-ns"/>
+    <text x="336" y="77.23" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">4 Sep · 0.3.0</text>
+    <rect x="248" y="117" width="176" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="336" y="151.82">First benchmark</tspan><tspan x="336" y="173.82">baseline</tspan></text>
+  </g>
+  <g id="node-contract">
+    <line x1="576" y1="93" x2="576" y2="117" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <circle cx="576" cy="93" r="5" fill="#faf8f4" stroke="#8c8678" stroke-width="1.5" class="f-bg s-ns"/>
+    <text x="576" y="77.23" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">2 Oct · 1.0.0</text>
+    <rect x="488" y="117" width="176" height="80" rx="8" fill="#dcebe5" stroke="#8c8678" stroke-width="1.5" class="f-af s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#184a3f" class="f-at"><tspan x="576" y="151.82">Rebuilt, contract</tspan><tspan x="576" y="173.82">fixed</tspan></text>
+  </g>
+  <g id="node-layers">
+    <line x1="784" y1="93" x2="784" y2="117" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <circle cx="784" cy="93" r="5" fill="#faf8f4" stroke="#8c8678" stroke-width="1.5" class="f-bg s-ns"/>
+    <text x="784" y="77.23" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">3 Oct · 1.1–1.4</text>
+    <rect x="696" y="117" width="176" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="784" y="151.82">Graph index,</tspan><tspan x="784" y="173.82">pages, web view</tspan></text>
+  </g>
+  <g id="node-http">
+    <line x1="136" y1="322" x2="136" y2="346" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <circle cx="136" cy="322" r="5" fill="#faf8f4" stroke="#8c8678" stroke-width="1.5" class="f-bg s-ns"/>
+    <text x="136" y="306.23" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">8 Oct · 1.5.0</text>
+    <rect x="40" y="346" width="192" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="136" y="380.82">Shared server and</tspan><tspan x="136" y="402.82">tray</tspan></text>
+  </g>
+  <g id="node-scenarios">
+    <line x1="344" y1="322" x2="344" y2="346" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <circle cx="344" cy="322" r="5" fill="#faf8f4" stroke="#8c8678" stroke-width="1.5" class="f-bg s-ns"/>
+    <text x="344" y="306.23" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">18 Oct · 1.6.4</text>
+    <rect x="264" y="346" width="160" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="344" y="380.82">Living-system</tspan><tspan x="344" y="402.82">scenarios</tspan></text>
+  </g>
+  <g id="node-brew">
+    <line x1="544" y1="322" x2="544" y2="346" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <circle cx="544" cy="322" r="5" fill="#faf8f4" stroke="#8c8678" stroke-width="1.5" class="f-bg s-ns"/>
+    <text x="544" y="306.23" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">30 Nov · 1.7.1</text>
+    <rect x="456" y="346" width="176" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="544" y="383.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Homebrew install</text>
+  </g>
+</svg>

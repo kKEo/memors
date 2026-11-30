@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 592" data-svggod="1" font-family="Inter, system-ui, sans-serif">
+  <title>How a search runs</title>
+  <desc>A question passes the scope filter, then several retrieval arms rank the same passages. Keyword, semantic and fact arms run by default, the exact arm joins for code-like questions, and the entity and graph arms join for questions about how things relate. The rankings are fused, weak matches are dropped, recency is applied, and the list is cut at the first large score gap and packed to a token budget.</desc>
+  <style>@media (prefers-color-scheme: dark){.f-af{fill:#1a302a}.f-at{fill:#78c4ae}.f-bg{fill:#0f1214}.f-ed{fill:#78c4ae}.f-mu{fill:#b4bab7}.f-nf{fill:#161a1d}.f-no{fill:#2a1c14}.f-tx{fill:#eceeec}.s-ed{stroke:#78c4ae}.s-mu{stroke:#b4bab7}.s-ns{stroke:#6f787c}}</style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#1f5c4f" class="f-ed"/></marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="592" fill="#faf8f4" class="f-bg"/>
+  <g id="group-arms">
+    <rect x="328" y="24" width="144" height="544" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="340" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">Retrieval arms</text>
+  </g>
+  <g id="node-question">
+    <rect x="24" y="256" width="112" height="80" rx="10" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <line x1="24" y1="272" x2="136" y2="272" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="80" y="309.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Question</text>
+  </g>
+  <g id="node-scope">
+    <rect x="184" y="256" width="96" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="232" y="290.82">Scope</tspan><tspan x="232" y="312.82">filter</tspan></text>
+  </g>
+  <g id="node-keyword">
+    <rect x="344" y="64" width="112" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="400" y="101.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Keyword</text>
+  </g>
+  <g id="node-exact">
+    <rect x="352" y="160" width="96" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="400" y="197.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Exact</text>
+  </g>
+  <g id="node-semantic">
+    <rect x="344" y="256" width="112" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="400" y="293.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Semantic</text>
+  </g>
+  <g id="node-fact">
+    <rect x="352" y="352" width="96" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="400" y="389.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Fact</text>
+  </g>
+  <g id="node-structural">
+    <rect x="352" y="456" width="96" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="400" y="490.82">Entity,</tspan><tspan x="400" y="512.82">graph</tspan></text>
+  </g>
+  <g id="node-fusion">
+    <rect x="520" y="256" width="96" height="80" rx="8" fill="#dcebe5" stroke="#8c8678" stroke-width="1.5" class="f-af s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#184a3f" class="f-at"><tspan x="568" y="290.82">Rank</tspan><tspan x="568" y="312.82">fusion</tspan></text>
+  </g>
+  <g id="node-trim">
+    <rect x="672" y="256" width="112" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="728" y="290.82">Recency,</tspan><tspan x="728" y="312.82">cut, pack</tspan></text>
+  </g>
+  <g id="node-results">
+    <path d="M840 264 L936 264 L936 320 Q912 308 888 320 Q864 332 840 320 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="888" y="297.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Results</text>
+  </g>
+  <g id="edge-question--scope">
+    <path d="M136 296 L184 296" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-scope--arms">
+    <path d="M280 296 L328 296" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-arms--fusion">
+    <path d="M472 296 L520 296" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-fusion--trim">
+    <path d="M616 296 L672 296" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-trim--results">
+    <path d="M784 296 L840 296" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="note-1">
+    <line x1="728" y1="232" x2="728" y2="256" stroke="#4a4f57" stroke-width="1.2" stroke-dasharray="2 3" class="s-mu"/>
+    <rect x="664" y="152" width="128" height="80" rx="5" fill="#fbf1ea" stroke="#4a4f57" stroke-width="1.2" class="f-no s-mu"/>
+    <text text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx"><tspan x="728" y="179.73">Weak matches</tspan><tspan x="728" y="196.73">are dropped</tspan><tspan x="728" y="213.73">first</tspan></text>
+  </g>
+</svg>

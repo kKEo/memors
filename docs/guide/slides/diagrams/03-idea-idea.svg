@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 832 288" data-svggod="1" font-family="Inter, system-ui, sans-serif">
+  <title>In, kept, out</title>
+  <desc>Documents go in through the ingest tool and facts through the remember tool, each with its source. They are kept in one SQLite file. The search and read tools return results that carry an address, a trust level and the reason for their rank.</desc>
+  <style>@media (prefers-color-scheme: dark){.f-af{fill:#1a302a}.f-at{fill:#78c4ae}.f-bg{fill:#0f1214}.f-ed{fill:#78c4ae}.f-mu{fill:#b4bab7}.f-nf{fill:#161a1d}.f-no{fill:#2a1c14}.f-tx{fill:#eceeec}.s-ed{stroke:#78c4ae}.s-mu{stroke:#b4bab7}.s-ns{stroke:#6f787c}}</style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#1f5c4f" class="f-ed"/></marker>
+  </defs>
+  <rect x="0" y="0" width="832" height="288" fill="#faf8f4" class="f-bg"/>
+  <g id="group-in">
+    <rect x="24" y="24" width="160" height="224" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="36" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">In</text>
+  </g>
+  <g id="group-kept">
+    <rect x="288" y="64" width="192" height="144" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="300" y="88.73" font-size="13" fill="#4a4f57" class="f-mu">Kept</text>
+  </g>
+  <g id="group-out">
+    <rect x="600" y="72" width="208" height="192" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="612" y="96.73" font-size="13" fill="#4a4f57" class="f-mu">Out</text>
+  </g>
+  <g id="node-docs">
+    <path d="M40 64 L168 64 L168 120 Q136 108 104 120 Q72 132 40 120 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="104" y="97.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Documents</text>
+  </g>
+  <g id="node-facts">
+    <rect x="56" y="160" width="96" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="104" y="197.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Facts</text>
+  </g>
+  <g id="node-file">
+    <path d="M304 112 A80 8 0 0 1 464 112 L464 176 A80 8 0 0 1 304 176 Z" fill="#dcebe5" stroke="#8c8678" stroke-width="1.5" class="f-af s-ns"/>
+    <path d="M304 112 A80 8 0 0 0 464 112" fill="none" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="384" y="155.82" text-anchor="middle" font-size="16" fill="#184a3f" class="f-at">One SQLite file</text>
+  </g>
+  <g id="node-results">
+    <rect x="656" y="112" width="96" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="704" y="149.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Results</text>
+  </g>
+  <g id="edge-docs--file">
+    <path d="M168 96 L240 96 L240 120 L304 120" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="213.75" y="112.73" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">ingest</text>
+  </g>
+  <g id="edge-facts--file">
+    <path d="M152 192 L232 192 L232 168 L304 168" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="250" y="159.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">remember</text>
+  </g>
+  <g id="edge-file--results">
+    <path d="M464 144 L656 144" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="560" y="135.86" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">search, read</text>
+  </g>
+  <g id="note-1">
+    <line x1="704" y1="200" x2="704" y2="176" stroke="#4a4f57" stroke-width="1.2" stroke-dasharray="2 3" class="s-mu"/>
+    <rect x="616" y="200" width="176" height="48" rx="5" fill="#fbf1ea" stroke="#4a4f57" stroke-width="1.2" class="f-no s-mu"/>
+    <text text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx"><tspan x="704" y="220.23">Each carries address,</tspan><tspan x="704" y="237.23">trust, why</tspan></text>
+  </g>
+</svg>

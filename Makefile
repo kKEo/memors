@@ -2,7 +2,7 @@ BINARY = memors-mcp
 PKG = ./cmd/memors-mcp/
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
-.PHONY: build snapshot test test-verbose test-race cover fmt vet lint check clean eval golden-update baseline-update spike docs docs-check docs-serve start-http tray tray-test tray-app scenario-docs scenario-studio
+.PHONY: build snapshot test test-verbose test-race cover fmt vet lint check clean eval golden-update baseline-update spike docs docs-check docs-serve docs-site slides-diagrams start-http tray tray-test tray-app scenario-docs scenario-studio
 
 build:
 	CGO_ENABLED=0 go build -ldflags "-s -w -X main.version=$(VERSION)" -o $(BINARY) $(PKG)
@@ -60,19 +60,43 @@ docs: docs-check
 	$(MDBOOK) build docs/guide/user
 	$(MDBOOK) build docs/guide/operator
 	$(MDBOOK) build docs/guide/tester
-	rm -f site/*/book.toml site/*/.gitbook.yaml
-	cp docs/guide/index.html site/index.html
+	$(MDBOOK) build docs/guide/slides
+	rm -f site/*/book.toml site/*/.gitbook.yaml site/slides/svggod.toml
+	rm -rf site/slides/svggod-theme
+	cp docs/guide/index.html docs/guide/memors-idea.svg site/
 	touch site/.nojekyll
-	@echo "site/index.html: open it, or run 'make docs-serve BOOK=user|operator|tester'"
+	@echo "site/index.html: run 'make docs-site' to browse it, or 'make docs-serve BOOK=user|operator|tester|slides' for live reload of one book"
 
 # docs-check fails when an env var, command or metric in the code is missing
 # from the operator guide, or a relative link in either guide is broken.
 docs-check:
 	./scripts/docs-check.sh
 
-# docs-serve previews one book with live reload (BOOK=user, operator or tester).
+# docs-serve previews one book with live reload (BOOK=user, operator, tester or slides).
 docs-serve:
 	$(MDBOOK) serve docs/guide/$(BOOK) --open
+
+# docs-site builds the whole site (landing page and the three books) and serves
+# site/ on loopback, the way GitHub Pages does. No live reload: run it again
+# after a change. DOCS_PORT picks the port.
+DOCS_PORT ?= 8000
+
+docs-site: docs
+	@command -v python3 >/dev/null || { echo "python3 not found; it serves site/ (python3 -m http.server)"; exit 1; }
+	@echo "landing page: http://127.0.0.1:$(DOCS_PORT)/  (Ctrl-C stops it)"
+	python3 -m http.server $(DOCS_PORT) --bind 127.0.0.1 --directory site
+
+# slides-diagrams redraws the slide deck's pictures (docs/guide/slides/). Each
+# slide page carries its diagram as a svggod spec in a comment; svggod draws
+# diagrams/*.svg and keeps the page's image line current. The pictures are
+# checked in, so building the site does not need svggod. Run it after changing
+# a spec; 'make slides-diagrams SLIDES_FLAGS=--check' only reports stale ones.
+SVGGOD ?= svggod
+SLIDES_FLAGS ?=
+
+slides-diagrams:
+	@command -v $(SVGGOD) >/dev/null || { echo "svggod not found; install it or pass SVGGOD=/path/to/svggod"; exit 1; }
+	cd docs/guide/slides && $(SVGGOD) docs . --format text $(SLIDES_FLAGS)
 
 test:
 	go test ./... -count=1

@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 576" data-svggod="1" font-family="Inter, system-ui, sans-serif">
+  <title>How the pages become a book</title>
+  <desc>Entity pages are written from passages, chapter pages from entity pages, and the overview from the chapters. The outline says which pages belong to which chapter and in what order. The book is a view over these stored pieces, built each time for the export folder and the web UI.</desc>
+  <style>@media (prefers-color-scheme: dark){.f-af{fill:#1a302a}.f-at{fill:#78c4ae}.f-bg{fill:#0f1214}.f-ed{fill:#78c4ae}.f-mu{fill:#b4bab7}.f-nf{fill:#161a1d}.f-tx{fill:#eceeec}.s-ed{stroke:#78c4ae}.s-mu{stroke:#b4bab7}.s-ns{stroke:#6f787c}}</style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#1f5c4f" class="f-ed"/></marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="576" fill="#faf8f4" class="f-bg"/>
+  <g id="group-sources">
+    <rect x="24" y="24" width="144" height="528" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="36" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">What was saved</text>
+  </g>
+  <g id="group-stored">
+    <rect x="216" y="24" width="208" height="528" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="228" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">What the assistant wrote</text>
+  </g>
+  <g id="group-view">
+    <rect x="472" y="24" width="256" height="528" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="484" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">Built on every read, never stored</text>
+  </g>
+  <g id="group-readers">
+    <rect x="776" y="24" width="160" height="528" rx="10" fill="none" stroke="#4a4f57" stroke-width="1.2" class="s-mu"/>
+    <text x="788" y="48.73" font-size="13" fill="#4a4f57" class="f-mu">Where you read it</text>
+  </g>
+  <g id="node-passages">
+    <path d="M40 264 A56 8 0 0 1 152 264 L152 328 A56 8 0 0 1 40 328 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <path d="M40 264 A56 8 0 0 0 152 264" fill="none" stroke="#8c8678" stroke-width="1.5" class="s-ns"/>
+    <text x="96" y="307.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Passages</text>
+  </g>
+  <g id="node-pages">
+    <path d="M272 176 L368 176 L368 264 Q344 252 320 264 Q296 276 272 264 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="320" y="214.82">Entity</tspan><tspan x="320" y="236.82">pages</tspan></text>
+  </g>
+  <g id="node-chapters">
+    <path d="M264 320 L376 320 L376 408 Q348 396 320 408 Q292 420 264 408 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="320" y="358.82">Chapter</tspan><tspan x="320" y="380.82">pages</tspan></text>
+  </g>
+  <g id="node-overview">
+    <path d="M264 464 L376 464 L376 520 Q348 508 320 520 Q292 532 264 520 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="320" y="497.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Overview</text>
+  </g>
+  <g id="node-outline">
+    <path d="M272 64 L368 64 L368 120 Q344 108 320 120 Q296 132 272 120 Z" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="320" y="97.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Outline</text>
+  </g>
+  <g id="node-book">
+    <rect x="544" y="264" width="112" height="64" rx="8" fill="#dcebe5" stroke="#8c8678" stroke-width="1.5" class="f-af s-ns"/>
+    <text x="600" y="301.82" text-anchor="middle" font-size="16" fill="#184a3f" class="f-at">The book</text>
+  </g>
+  <g id="node-export">
+    <rect x="808" y="200" width="96" height="80" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx"><tspan x="856" y="234.82">Export</tspan><tspan x="856" y="256.82">folder</tspan></text>
+  </g>
+  <g id="node-ui">
+    <rect x="808" y="328" width="96" height="64" rx="8" fill="#ffffff" stroke="#8c8678" stroke-width="1.5" class="f-nf s-ns"/>
+    <text x="856" y="365.82" text-anchor="middle" font-size="16" fill="#171a1f" class="f-tx">Web UI</text>
+  </g>
+  <g id="edge-passages--pages">
+    <path d="M152 304 L248 304 L248 224 L272 224" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-pages--chapters">
+    <path d="M320 264 L320 320" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-chapters--overview">
+    <path d="M320 408 L320 464" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-outline--pages">
+    <path d="M320 120 L320 176" fill="none" stroke="#1f5c4f" stroke-width="1.5" stroke-dasharray="2 4" marker-end="url(#arrow)" class="s-ed"/>
+    <text x="349.2" y="152.73" text-anchor="middle" font-size="13" fill="#171a1f" class="f-tx">groups</text>
+  </g>
+  <g id="edge-stored--book">
+    <path d="M424 288 L488 288 L488 296 L544 296" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-book--export">
+    <path d="M656 280 L736 280 L736 240 L808 240" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+  <g id="edge-book--ui">
+    <path d="M656 312 L736 312 L736 360 L808 360" fill="none" stroke="#1f5c4f" stroke-width="1.5" marker-end="url(#arrow)" class="s-ed"/>
+  </g>
+</svg>
