@@ -25,6 +25,7 @@ var connectSteps = []string{"Agent", "Add the server", "Check", "Start using"}
 var agents = map[string]string{
 	"claude-code":    "Claude Code",
 	"claude-desktop": "Claude Desktop",
+	"codex":          "Codex",
 	"other":          "Other MCP client",
 }
 
@@ -50,6 +51,12 @@ type connectData struct {
 	// one a marker can hold) and the commands that install the plugin.
 	Marker    string
 	PluginCmd string
+
+	// Codex: the command that adds the server and, for a server with a
+	// token, the variable Codex reads the token from and the line that sets it.
+	CodexCmd string // codex mcp add …
+	CodexVar string
+	CodexEnv string // export <CodexVar>="$(memors-mcp http-token)"
 
 	DesktopFile string // claude_desktop_config.json
 	DesktopJSON string // the entry to merge into it; empty when it cannot be made
@@ -114,7 +121,7 @@ func (s *Server) connectCopy(w http.ResponseWriter, r *http.Request) {
 	if agent == "claude-desktop" {
 		s.desktop(&d)
 	}
-	text := map[string]string{"command": d.Command, "url": d.URL, "token": d.TokenCmd, "json": d.DesktopJSON, "marker": d.Marker, "plugin": d.PluginCmd}[what]
+	text := map[string]string{"command": d.Command, "url": d.URL, "token": d.TokenCmd, "json": d.DesktopJSON, "marker": d.Marker, "plugin": d.PluginCmd, "codex": d.CodexCmd, "codexenv": d.CodexEnv}[what]
 	if text == "" || (what == "token" && d.Auth != "token") {
 		http.Redirect(w, r, connectLink(agent, d.Server, url.Values{"step": {"2"}}), http.StatusSeeOther)
 		return
@@ -164,12 +171,18 @@ func (s *Server) connectFor(server string) (connectData, bool) {
 		return connectData{}, false
 	}
 	token := filepath.Join(s.d.Home, "http-token")
-	return connectData{
+	d := connectData{
 		Server: server, KB: v.KB, Name: menu.ServerName(v.KB), URL: v.URL + "/mcp", Auth: authName(v.Auth), MTLS: v.MTLS,
 		Command:  menu.ClaudeAddCommand(v.KB, v.URL, v.Auth, v.TokenFile, token),
 		TokenCmd: menu.TokenCommand(v.TokenFile, token),
 		Marker:   markerCommand(v.KB), PluginCmd: pluginCommands,
-	}, true
+		CodexCmd: menu.CodexAddCommand(v.KB, v.URL, v.Auth, v.TokenFile, token),
+	}
+	if v.Auth == "token" {
+		d.CodexVar = menu.CodexTokenVar(v.KB, v.TokenFile, token)
+		d.CodexEnv = menu.CodexTokenExport(v.KB, v.TokenFile, token)
+	}
+	return d, true
 }
 
 // pluginCommands install the memors-hooks plugin for Claude Code, for the

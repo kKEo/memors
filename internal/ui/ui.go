@@ -84,6 +84,21 @@ func New(store *kb.Store, search *retrieve.Service, version string, opts ...Opti
 			return strconv.FormatFloat(v, 'f', 1, 64)
 		},
 		"bytes": fmtBytes,
+		// The Live page's plain words.
+		"ago":        ago,
+		"spell":      spell,
+		"took":       took,
+		"plural":     plural,
+		"clientName": clientName,
+		"toolDid":    toolDid,
+		"toolDoing":  toolDoing,
+		"comma":      comma,
+		"mb": func(v float64) string {
+			if v < 0.1 {
+				return "under 0.1 MB"
+			}
+			return strconv.FormatFloat(v, 'f', 1, 64) + " MB"
+		},
 		// entry pairs a book entry with what a contents line needs around
 		// it: the namespace for the link and the page being read.
 		"entry": func(ns, current string, e any) any {
@@ -652,12 +667,13 @@ func (s *Server) logPage(w http.ResponseWriter, r *http.Request) {
 // ingestRefresh is how often the ingest console reloads while a run is live.
 const ingestRefresh = 2
 
-// refreshFor returns the reload interval: on while live, unless ?refresh=off.
-func refreshFor(r *http.Request, live bool) int {
+// refreshFor returns the reload interval, every seconds: on while live,
+// unless ?refresh=off.
+func refreshFor(r *http.Request, live bool, every int) int {
 	if !live || r.URL.Query().Get("refresh") == "off" {
 		return 0
 	}
-	return ingestRefresh
+	return every
 }
 
 func (s *Server) ingestPage(w http.ResponseWriter, r *http.Request) {
@@ -679,7 +695,7 @@ func (s *Server) ingestPage(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	s.renderPage(w, "ingest.html", page{Title: "Ingest", Refresh: refreshFor(r, sum.Running > 0 || len(inFlight) > 0),
+	s.renderPage(w, "ingest.html", page{Title: "Ingest", Refresh: refreshFor(r, sum.Running > 0 || len(inFlight) > 0, ingestRefresh),
 		Data: struct {
 			Summary  kb.IngestSummary
 			Runs     []kb.IngestRun
@@ -694,7 +710,7 @@ func (s *Server) ingestRunPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.renderPage(w, "ingest_run.html", page{Title: "Ingest run", Refresh: refreshFor(r, run.State == kb.RunRunning),
+	s.renderPage(w, "ingest_run.html", page{Title: "Ingest run", Refresh: refreshFor(r, run.State == kb.RunRunning, ingestRefresh),
 		Data: struct {
 			Run   kb.IngestRun
 			Items []kb.IngestItem
@@ -785,6 +801,15 @@ func fmtDuration(d time.Duration) string {
 	}
 }
 
+// comma groups a count's digits in threes: 5,210.
+func comma(n int) string {
+	s := strconv.Itoa(n)
+	for i := len(s) - 3; i > 0 && s[i-1] != '-'; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
+
 func fmtBytes(n int64) string {
 	switch {
 	case n < 1<<10:
@@ -797,7 +822,8 @@ func fmtBytes(n int64) string {
 }
 
 const styleCSS = `
-:root { --fg:#1b1b1b; --muted:#666; --line:#ddd; --bg:#fff; --accent:#1a5fb4; --warn:#b4541a; --soft:#f6f6f4; }
+:root { --fg:#1b1b1b; --muted:#5f6165; --line:#ddd; --bg:#fff; --accent:#1a5fb4; --warn:#a3480f; --soft:#f6f6f4; --ok:#1a7a3a; --on-accent:#fff; color-scheme:light dark; }
+@media (prefers-color-scheme:dark) { :root { --fg:#e9e9e6; --muted:#a3a5a8; --line:#3a3b3f; --bg:#1b1c1f; --accent:#7fb2f0; --warn:#eba169; --soft:#26272b; --ok:#63c486; --on-accent:#10131a; } }
 * { box-sizing:border-box; }
 body { font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--fg); background:var(--bg); margin:0; }
 header { border-bottom:1px solid var(--line); padding:.6rem 1rem; display:flex; gap:1rem; align-items:center; flex-wrap:wrap; }
@@ -810,12 +836,13 @@ table { border-collapse:collapse; width:100%; font-size:.93em; } th, td { text-a
 th { color:var(--muted); font-weight:600; } td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
 pre { background:var(--soft); padding:.8rem; overflow:auto; white-space:pre-wrap; border-radius:4px; }
 code { background:var(--soft); padding:0 .25em; border-radius:3px; font-size:.92em; }
-.muted { color:var(--muted); } .warn { color:var(--warn); } .ok { color:#1a7a3a; }
+.muted { color:var(--muted); } .warn { color:var(--warn); } .ok { color:var(--ok); }
 .badge { display:inline-block; padding:0 .45em; border:1px solid var(--line); border-radius:999px; font-size:.8em; color:var(--muted); }
-.badge.strong { border-color:#1a7a3a; color:#1a7a3a; } .badge.moderate { border-color:var(--accent); color:var(--accent); } .badge.weak, .badge.keyword-only { border-color:var(--muted); }
+.badge.strong { border-color:var(--ok); color:var(--ok); } .badge.moderate { border-color:var(--accent); color:var(--accent); } .badge.weak, .badge.keyword-only { border-color:var(--muted); }
 .badge.stale { border-color:var(--warn); color:var(--warn); }
-input, select { font:inherit; padding:.3rem .45rem; border:1px solid var(--line); border-radius:4px; }
-button { font:inherit; padding:.3rem .7rem; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:4px; }
+a { color:var(--accent); }
+input, select { font:inherit; padding:.3rem .45rem; border:1px solid var(--line); border-radius:4px; background:var(--bg); color:var(--fg); }
+button { font:inherit; padding:.3rem .7rem; border:1px solid var(--accent); background:var(--accent); color:var(--on-accent); border-radius:4px; }
 details { margin:.4rem 0; } summary { cursor:pointer; color:var(--accent); }
 .explain td { font-size:.88em; } .cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px,1fr)); gap:.8rem; }
 .card { border:1px solid var(--line); border-radius:6px; padding:.7rem .9rem; } .card .big { font-size:1.6rem; font-weight:700; }
@@ -828,10 +855,28 @@ blockquote { border-left:3px solid var(--line); margin:.4rem 0; padding:.2rem .8
 .pager { display:flex; justify-content:space-between; gap:1rem; margin-top:2rem; border-top:1px solid var(--line); padding-top:.6rem; }
 @media (max-width:800px) { .book { grid-template-columns:1fr; } .book nav { position:static; } }
 .timeline li { margin:.3rem 0; } .timeline .dead { color:var(--muted); text-decoration:line-through; }
-.badge.running { border-color:var(--accent); color:var(--accent); } .badge.done { border-color:#1a7a3a; color:#1a7a3a; }
+.badge.running { border-color:var(--accent); color:var(--accent); } .badge.done { border-color:var(--ok); color:var(--ok); }
 .badge.failed, .badge.stalled, .badge.error { border-color:var(--warn); color:var(--warn); }
 progress { width:7rem; height:.7rem; vertical-align:middle; accent-color:var(--accent); }
 footer { color:var(--muted); font-size:.85em; padding:1rem; text-align:center; border-top:1px solid var(--line); margin-top:2rem; }
+h1.quiet { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+section { margin:0 0 1.75rem; } section h2 { margin-top:0; }
+.headline { font-size:1.55rem; line-height:1.25; font-weight:600; margin:.5rem 0 0; text-wrap:balance; display:flex; gap:.7rem; align-items:baseline; }
+.dot { flex:none; width:.6rem; height:.6rem; border-radius:50%; background:var(--ok); transform:translateY(-.12rem); }
+.attention { margin:.5rem 0 0 1.3rem; color:var(--warn); } .attention a { color:inherit; }
+.figures { display:grid; grid-template-columns:repeat(auto-fit, minmax(9rem,1fr)); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+.figures > div { padding:.8rem 1rem; box-shadow:-1px -1px 0 var(--line); }
+.figures .n { font-size:1.7rem; font-weight:700; line-height:1.1; font-variant-numeric:tabular-nums; } .figures .l { color:var(--muted); font-size:.9em; } .figures .s { color:var(--muted); font-size:.82em; }
+.rows td, .rows th { vertical-align:middle; padding:.45rem .5rem; } .rows td:first-child, .rows th:first-child { padding-left:0; } .rows .num { white-space:nowrap; }
+.name { font-weight:600; } .badge.left { border-style:dashed; }
+.now { margin:0 0 .5rem; padding:.7rem .9rem; background:var(--soft); border-radius:8px; }
+.kb { display:flex; flex-wrap:wrap; gap:.3rem 1.5rem; margin:0 0 .4rem; } .kb div { display:flex; gap:.4rem; align-items:baseline; } .kb dt { color:var(--muted); order:2; } .kb dd { margin:0; font-weight:600; font-variant-numeric:tabular-nums; }
+.links, .controls { display:flex; gap:.4rem 1rem; flex-wrap:wrap; margin:.5rem 0 0; } .controls { color:var(--muted); font-size:.92em; border-top:1px solid var(--line); padding-top:.8rem; margin-bottom:1.5rem; }
+meter { width:8rem; height:.55rem; vertical-align:middle; }
+meter::-webkit-meter-bar { background:var(--soft); border:0; border-radius:99px; height:.55rem; }
+meter::-webkit-meter-optimum-value { background:var(--accent); border-radius:99px; }
+meter::-moz-meter-bar { background:var(--accent); border-radius:99px; }
+@media (max-width:640px) { .wide { display:none; } .headline { font-size:1.3rem; } meter { width:4rem; } }
 `
 
 var (

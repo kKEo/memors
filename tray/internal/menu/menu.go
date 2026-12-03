@@ -321,6 +321,41 @@ func ClaudeAddCommand(kb, serverURL, auth, tokenFile, defaultTokenFile string) s
 	return cmd
 }
 
+// CodexAddCommand is the line that adds a server to Codex. Codex takes the
+// token from an environment variable, named by CodexTokenVar, never as text.
+func CodexAddCommand(kb, serverURL, auth, tokenFile, defaultTokenFile string) string {
+	cmd := "codex mcp add " + ServerName(kb) + " --url " + shellQuote(serverURL+"/mcp")
+	if auth == "token" {
+		cmd += " --bearer-token-env-var " + CodexTokenVar(kb, tokenFile, defaultTokenFile)
+	}
+	return cmd
+}
+
+// CodexTokenVar is the environment variable Codex reads a server's bearer
+// token from: MEMORS_TOKEN for servers on the default token file, which
+// share one token, and MEMORS_<KB>_TOKEN for a server with a file of its own.
+func CodexTokenVar(kb, tokenFile, defaultTokenFile string) string {
+	if tokenFile == "" || tokenFile == defaultTokenFile {
+		return "MEMORS_TOKEN"
+	}
+	name := strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z':
+			return r - 'a' + 'A'
+		case r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+			return r
+		}
+		return '_'
+	}, kb)
+	return "MEMORS_" + name + "_TOKEN"
+}
+
+// CodexTokenExport sets that variable in a shell, through
+// `memors-mcp http-token`.
+func CodexTokenExport(kb, tokenFile, defaultTokenFile string) string {
+	return "export " + CodexTokenVar(kb, tokenFile, defaultTokenFile) + `="$(` + TokenCommand(tokenFile, defaultTokenFile) + `)"`
+}
+
 // ServerName is the name an agent knows a knowledge base's server by:
 // memors for the default knowledge base, memors-<kb> for the others.
 func ServerName(kb string) string {

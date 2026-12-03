@@ -6,8 +6,11 @@ import (
 	"math"
 	"net/http"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
+	"github.com/kKEo/memors/internal/kb"
 	"github.com/kKEo/memors/internal/live"
 	"github.com/kKEo/memors/internal/obs"
 )
@@ -39,25 +42,213 @@ type IngestStat struct {
 	P50, P95                    float64 // milliseconds
 }
 
+// liveRefresh is how often the Live page reloads, in seconds.
+const liveRefresh = 5
+
+// Notice is one thing on the Live page that needs a person's attention.
+type Notice struct {
+	Text string
+	Href string // where to look; empty for none
+	Link string // the link's words
+}
+
 type liveData struct {
 	Snap      live.Snapshot
 	Now       time.Time
-	Connected int // sessions holding their event stream
+	Connected int // sessions the server still holds, or that hold their event stream
+	Streaming int // sessions holding their event stream
+	Left      int // sessions closed, still listed
 	Tools     []ToolStat
+	Busiest   int // calls of the most used tool: the scale of the bars
 	Ingest    IngestStat
+	Status    *kb.Status // nil when the file could not be read
+	Details   bool       // the technical tables are shown
+	Headline  string
+	Notices   []Notice
+	// Links that flip one switch and keep the other.
+	PauseHref, ResumeHref, DetailsHref, PlainHref string
 }
 
 func (s *Server) livePage(w http.ResponseWriter, r *http.Request) {
 	snap := s.live.Live()
+	now := time.Now()
 	tools, ingest := liveStats(s.registry.Snapshot(r.Context()))
-	connected := 0
+	d := liveData{Snap: snap, Now: now, Tools: tools, Ingest: ingest, Details: r.URL.Query().Get("details") == "1"}
 	for _, ss := range snap.Sessions {
+		switch {
+		case ss.Stream || ss.Open:
+			d.Connected++
+		default:
+			d.Left++
+		}
 		if ss.Stream {
-			connected++
+			d.Streaming++
 		}
 	}
-	s.renderPage(w, "live.html", page{Title: "Live", Refresh: refreshFor(r, true),
-		Data: liveData{Snap: snap, Now: time.Now(), Connected: connected, Tools: tools, Ingest: ingest}})
+	failed := 0
+	for _, t := range tools {
+		d.Busiest = max(d.Busiest, t.Calls)
+		failed += t.Errors
+	}
+	// The overview still renders when the file cannot be read: it then
+	// leaves the knowledge-base section out.
+	if st, err := s.store.Status(r.Context()); err == nil {
+		d.Status = st
+	}
+	d.Headline = liveHeadline(now.Sub(snap.Started), d.Connected, len(snap.InFlight))
+	if snap.Model == "" {
+		d.Notices = append(d.Notices, Notice{Text: "No embedding model is set up, so search matches words only."})
+	}
+	if ingest.Error > 0 {
+		d.Notices = append(d.Notices, Notice{Text: plural(ingest.Error, "document") + " could not be added.", Href: "/ingest", Link: "See what went wrong"})
+	}
+	if failed > 0 {
+		d.Notices = append(d.Notices, Notice{Text: plural(failed, "request") + " from agents failed.", Href: "/log", Link: "Open the log"})
+	}
+	paused := r.URL.Query().Get("refresh") == "off"
+	d.PauseHref, d.ResumeHref = liveHref(true, d.Details), liveHref(false, d.Details)
+	d.DetailsHref, d.PlainHref = liveHref(paused, true), liveHref(paused, false)
+	s.renderPage(w, "live.html", page{Title: "Live", Refresh: refreshFor(r, true, liveRefresh), Data: d})
+}
+
+// liveHref is the Live page's address with its two switches set.
+func liveHref(paused, details bool) string {
+	var q []string
+	if paused {
+		q = append(q, "refresh=off")
+	}
+	if details {
+		q = append(q, "details=1")
+	}
+	if len(q) == 0 {
+		return "/live"
+	}
+	return "/live?" + strings.Join(q, "&")
+}
+
+// liveHeadline says the server's state in one sentence.
+func liveHeadline(up time.Duration, agents, tasks int) string {
+	who := "No agents are connected"
+	switch {
+	case agents == 1:
+		who = "1 agent is connected"
+	case agents > 1:
+		who = strconv.Itoa(agents) + " agents are connected"
+	}
+	what := "nothing is in progress"
+	switch {
+	case tasks == 1:
+		what = "1 task is in progress"
+	case tasks > 1:
+		what = strconv.Itoa(tasks) + " tasks are in progress"
+	}
+	return "Running for " + spell(up) + ". " + who + " and " + what + "."
+}
+
+// plural is "1 document" or "3 documents".
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return strconv.Itoa(n) + " " + noun + "s"
+}
+
+// spell writes a duration in whole words at its largest unit: "12 seconds",
+// "3 minutes", "2 hours", "4 days".
+func spell(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return plural(max(int(d/time.Second), 0), "second")
+	case d < time.Hour:
+		return plural(int(d/time.Minute), "minute")
+	case d < 48*time.Hour:
+		return plural(int(d/time.Hour), "hour")
+	default:
+		return plural(int(d/(24*time.Hour)), "day")
+	}
+}
+
+// ago writes how long ago something happened, coarsely: "just now",
+// "3 min ago", "2 h ago", "yesterday", "4 days ago".
+func ago(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return "just now"
+	case d < time.Hour:
+		return strconv.Itoa(int(d/time.Minute)) + " min ago"
+	case d < 24*time.Hour:
+		return strconv.Itoa(int(d/time.Hour)) + " h ago"
+	case d < 48*time.Hour:
+		return "yesterday"
+	default:
+		return strconv.Itoa(int(d/(24*time.Hour))) + " days ago"
+	}
+}
+
+// took writes a response time given in milliseconds for a reader: "12 ms",
+// "1.4 s", or a dash when nothing was timed.
+func took(ms float64) string {
+	switch {
+	case math.IsNaN(ms):
+		return "—"
+	case ms < 1:
+		return "under 1 ms"
+	case ms < 1000:
+		return strconv.Itoa(int(math.Round(ms))) + " ms"
+	default:
+		return strconv.FormatFloat(ms/1000, 'f', 1, 64) + " s"
+	}
+}
+
+// clientNames are the agents' names as people know them, by the name the
+// client sends in ClientInfo. A name not listed is shown as sent.
+var clientNames = map[string]string{
+	"claude-code":      "Claude Code",
+	"claude-ai":        "Claude",
+	"claude-desktop":   "Claude Desktop",
+	"codex":            "Codex",
+	"codex-mcp-client": "Codex",
+	"cursor":           "Cursor",
+	"cursor-vscode":    "Cursor",
+	"windsurf":         "Windsurf",
+	"gemini-cli":       "Gemini CLI",
+	"memors-tray":      "MemoRS Tray",
+}
+
+func clientName(name string) string {
+	if n, ok := clientNames[strings.ToLower(strings.TrimSpace(name))]; ok {
+		return n
+	}
+	if strings.TrimSpace(name) == "" {
+		return "Unnamed agent"
+	}
+	return name
+}
+
+// toolWords say what each MCP tool does, for people who never read the
+// tool list: what an agent did (past) and what it is doing (now).
+var toolWords = map[string][2]string{
+	"search":   {"looked something up", "is searching"},
+	"read":     {"opened a document or fact", "is reading"},
+	"ingest":   {"added documents", "is adding documents"},
+	"remember": {"saved a fact", "is saving a fact"},
+	"forget":   {"retired a document or fact", "is retiring a record"},
+	"promote":  {"asked to trust a record more", "is asking to trust a record more"},
+	"explore":  {"followed how things connect", "is following how things connect"},
+	"compact":  {"looked for tidying work", "is looking for tidying work"},
+	"submit":   {"handed in a page or a decision", "is handing in a page or a decision"},
+	"status":   {"checked the knowledge base", "is checking the knowledge base"},
+}
+
+// toolDid is what a tool's calls did, in plain words; empty when unknown.
+func toolDid(tool string) string { return toolWords[tool][0] }
+
+// toolDoing is what a running call is doing: "is searching".
+func toolDoing(tool string) string {
+	if w := toolWords[tool][1]; w != "" {
+		return w
+	}
+	return "is running " + tool
 }
 
 // liveJSON serves the live snapshot to companion apps (memors-tray): who is

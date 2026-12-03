@@ -225,7 +225,7 @@ steps:
 
 1. **Agent**: the server's knowledge base, MCP address, sign-in and the name the agent will use
    (`memors` for the `default` knowledge base, `memors-<name>` for the others). Pick **Claude
-   Code**, **Claude Desktop** or **Other MCP client**.
+   Code**, **Claude Desktop**, **Codex** or **Other MCP client**.
 2. **Add the server**:
    - *Claude Code*: the `claude mcp add` command to run once in a terminal, with a **Copy**
      button. An optional second part sets up the memors-hooks plugin, which makes Claude use
@@ -239,22 +239,42 @@ steps:
      `MEMORS_SERVE_SHARED=1` to allow a second engine), so this works only for knowledge
      bases on this Mac, and its activity does not show in the stats window. Restart Claude
      Desktop afterwards.
+   - *Codex*: the `codex mcp add … --url …` command to run once in a terminal, with a **Copy**
+     button. When the server needs a token, the command names an environment variable
+     (`MEMORS_TOKEN`, or `MEMORS_<NAME>_TOKEN` for a server with a token file of its own) and
+     the page gives the `export` line to add to your shell profile: Codex does not store the
+     token, it reads the variable each time it starts.
    - *Other*: the MCP address (Streamable HTTP) and, when the server needs a token, the
      `Authorization` header and the command that prints the token.
 3. **Check**: where the agent lists its connected servers, and what to look at when it does not
    connect.
-4. **Start using it**: the `ask` prompt (in Claude Code, `/mcp__<name>__ask`), and how to teach
-   the agent to search on its own.
+4. **Start using it**: the `ask` prompt (in Claude Code, `/mcp__<name>__ask`; Codex is asked in
+   plain words), and how to teach the agent to search on its own.
 
 The token itself is never shown or copied, only the `memors-mcp http-token` command that prints
 it. Choosing the item for another server switches the same window to that server.
 
 ## The stats window
 
-**Open Stats Window** shows the server's **Live** page in a window of its own: connected
-clients, calls in flight, per-tool timings and ingest progress, refreshed every 2 seconds. The
-other pages (search, documents, facts) work in the window too. Links that leave the server open
-in your normal browser.
+**Open Stats Window** shows the server's **Live** page in a window of its own. It reads top to
+bottom:
+
+- one sentence that says how long the server has been running, how many agents are connected
+  and whether anything is in progress, with a line under it for anything that needs your
+  attention (a document that could not be added, failed requests, no embedding model);
+- **Agents**: each agent by name (Claude Code, Codex, …), whether it is connected or has left,
+  how many calls it made and when it was last active;
+- **Happening now**: what is running at this moment, such as an agent adding documents;
+- **Knowledge base**: how many documents, passages, facts and pages it holds, its size and when
+  it last changed;
+- **What agents did since the server started**: each action in plain words, how often it was
+  used and how long it usually takes.
+
+The page updates every 5 seconds; **Pause updates** stops that. **Show technical details** adds
+the tables for troubleshooting (session handles, the server's version and file, response-time
+percentiles, ingest throughput). The window follows the light or dark appearance of your Mac.
+The other pages (search, documents, facts) work in the window too. Links that leave the server
+open in your normal browser.
 
 If the server asks for a token, the window logs in by itself. There is nothing to paste.
 

@@ -43,7 +43,7 @@ func TestConnectChooseAgent(t *testing.T) {
 	h, _ := connectHarness(t)
 	body := h.enter("/connect?" + url.Values{"server": {connectServer}}.Encode())
 	for _, want := range []string{"Configure your agent", "<b>work</b>", "http://127.0.0.1:8766/mcp", "bearer token", "memors-work",
-		`<li class="current">Agent</li>`, "Add the server</li>", "Claude Code", "Claude Desktop", "Other MCP client",
+		`<li class="current">Agent</li>`, "Add the server</li>", "Claude Code", "Claude Desktop", "Codex", "Other MCP client",
 		`href="/connect/claude-desktop?server=http%3a%2f%2f127.0.0.1%3a8766&amp;step=2"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("step 1 lacks %q", want)
@@ -97,6 +97,47 @@ func TestConnectClaudeCode(t *testing.T) {
 	_, body = h.get(h.s.Origin() + connectPage("claude-code", 4))
 	if !strings.Contains(body, "/mcp__memors-work__ask") || !strings.Contains(body, "Configure another agent") || strings.Contains(body, ">Next<") {
 		t.Errorf("step 4:\n%s", body)
+	}
+}
+
+func TestConnectCodex(t *testing.T) {
+	h, _ := connectHarness(t)
+	want := `codex mcp add memors-work --url 'http://127.0.0.1:8766/mcp' --bearer-token-env-var MEMORS_TOKEN`
+	env := `export MEMORS_TOKEN="$(memors-mcp http-token)"`
+	body := h.enter(connectPage("codex", 2))
+	for _, s := range []string{"Add the server to Codex", html.EscapeString(want), html.EscapeString(env), "~/.codex/config.toml", "codex mcp remove memors-work", `<li class="current">Add the server</li>`} {
+		if !strings.Contains(body, s) {
+			t.Errorf("step 2 lacks %q", s)
+		}
+	}
+	if strings.Contains(body, "claude mcp add") || strings.Contains(body, "memors-hooks") {
+		t.Error("step 2 shows Claude Code's part")
+	}
+	_, body = h.post("/connect/copy", url.Values{"server": {connectServer}, "agent": {"codex"}, "what": {"codex"}})
+	h.post("/connect/copy", url.Values{"server": {connectServer}, "agent": {"codex"}, "what": {"codexenv"}})
+	if len(h.copied) != 2 || h.copied[0] != want || h.copied[1] != env || !strings.Contains(body, "Copied ✓") {
+		t.Errorf("copied %q", h.copied)
+	}
+	_, body = h.get(h.s.Origin() + connectPage("codex", 3))
+	if !strings.Contains(body, "codex mcp list") || !strings.Contains(body, "Open Stats Window") || !strings.Contains(body, "echo $MEMORS_TOKEN") || strings.Contains(body, "stepped aside") {
+		t.Errorf("step 3:\n%s", body)
+	}
+	_, body = h.get(h.s.Origin() + connectPage("codex", 4))
+	if !strings.Contains(body, "Use memors-work to answer") || !strings.Contains(body, "AGENTS.md") || strings.Contains(body, "CLAUDE.md") || strings.Contains(body, ">Next<") {
+		t.Errorf("step 4:\n%s", body)
+	}
+
+	// A server without a token: no variable, nothing to copy for it.
+	v := h.servers[connectServer]
+	v.Auth = "none"
+	h.servers[connectServer] = v
+	_, body = h.get(h.s.Origin() + connectPage("codex", 2))
+	if !strings.Contains(body, html.EscapeString(`codex mcp add memors-work --url 'http://127.0.0.1:8766/mcp'`)) || strings.Contains(body, "bearer-token-env-var") || strings.Contains(body, "Give Codex the token") {
+		t.Errorf("step 2 without a token:\n%s", body)
+	}
+	h.post("/connect/copy", url.Values{"server": {connectServer}, "agent": {"codex"}, "what": {"codexenv"}})
+	if len(h.copied) != 2 {
+		t.Errorf("copied %q", h.copied)
 	}
 }
 

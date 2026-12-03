@@ -1,9 +1,32 @@
-{{template "head" .}}<h1>Live</h1><p class="muted">In-memory state of the MCP server hosting this page. Counters cover this process since it started. Refreshing every {{.Refresh}}s{{if .Refresh}} · <a href="/live?refresh=off">stop</a>{{else}} · <a href="/live">resume</a>{{end}}.</p>
-{{with .Data}}<div class="cards">
-<div class="card"><div class="muted">clients active</div><div class="big">{{len .Snap.Sessions}}</div><div class="muted">{{.Connected}} connected now</div></div>
-<div class="card"><div class="muted">calls in flight</div><div class="big">{{len .Snap.InFlight}}</div></div>
-<div class="card"><div class="muted">documents ingested</div><div class="big">{{.Ingest.New}}</div><div class="muted">{{.Ingest.Revision}} revisions · {{.Ingest.Dedup}} unchanged{{if .Ingest.Error}} · <span class="warn">{{.Ingest.Error}} failed</span>{{end}}</div></div>
-</div>
+{{template "head" .}}<h1 class="quiet">Live</h1>
+{{with .Data}}<section><p class="headline"><span class="dot"></span><span>{{.Headline}}</span></p>
+{{range .Notices}}<p class="attention">{{.Text}}{{if .Href}} <a href="{{.Href}}">{{.Link}}</a>{{end}}</p>{{end}}</section>
+<section class="figures">
+<div><div class="n">{{.Connected}}</div><div class="l">{{if eq .Connected 1}}agent{{else}}agents{{end}} connected</div>{{if .Left}}<div class="s">{{.Left}} more left recently</div>{{end}}</div>
+<div><div class="n">{{len .Snap.InFlight}}</div><div class="l">{{if eq (len .Snap.InFlight) 1}}task{{else}}tasks{{end}} in progress</div></div>
+{{with .Status}}<div><div class="n">{{comma .LiveDocuments}}</div><div class="l">{{if eq .LiveDocuments 1}}document{{else}}documents{{end}}</div>{{if .Pages.Pages}}<div class="s">{{plural .Pages.Pages "page"}} written from them</div>{{end}}</div>
+<div><div class="n">{{comma .Facts}}</div><div class="l">{{if eq .Facts 1}}fact{{else}}facts{{end}}</div></div>{{end}}
+</section>
+<section><h2>Agents</h2>
+{{if .Snap.Sessions}}<table class="rows">{{range .Snap.Sessions}}<tr><td><span class="name">{{clientName .Client}}</span>{{if .ClientVersion}} <span class="muted">{{.ClientVersion}}</span>{{end}}</td><td>{{if or .Stream .Open}}<span class="badge done">connected</span>{{else}}<span class="badge left">left</span>{{end}}</td><td class="num">{{plural .Calls "call"}}</td><td class="num muted">{{if not .LastCall.IsZero}}active {{ago ($.Data.Now.Sub .LastCall)}}{{else}}no calls yet{{end}}</td></tr>{{end}}</table>
+{{else}}<p class="muted">No agent has connected in the last 30 minutes. An agent shows here once it calls a tool.</p>{{end}}</section>
+<section><h2>Happening now</h2>
+{{range .Snap.InFlight}}<p class="now"><span class="name">{{clientName .Client}}</span> {{toolDoing .Tool}}{{if .Namespace}} to <b>{{.Namespace}}</b>{{end}}, {{spell ($.Data.Now.Sub .Started)}} so far.{{if .RunID}} <a href="/ingest/{{.RunID}}">Follow the import</a>{{end}}</p>{{end}}
+{{if not .Snap.InFlight}}<p class="muted">Nothing is running right now.</p>{{end}}</section>
+{{with .Status}}<section><h2>Knowledge base</h2>
+<dl class="kb"><div><dd>{{comma .LiveDocuments}}</dd><dt>{{if eq .LiveDocuments 1}}document{{else}}documents{{end}}</dt></div>
+<div><dd>{{comma .Chunks}}</dd><dt>{{if eq .Chunks 1}}passage{{else}}passages{{end}}</dt></div>
+<div><dd>{{comma .Facts}}</dd><dt>{{if eq .Facts 1}}fact{{else}}facts{{end}}</dt></div>
+<div><dd>{{comma .Pages.Pages}}</dd><dt>{{if eq .Pages.Pages 1}}page{{else}}pages{{end}}{{if .Pages.StalePages}}, <span class="warn">{{.Pages.StalePages}} out of date</span>{{end}}</dt></div>
+<div><dd>{{mb .SizeMB}}</dd><dt>on disk</dt></div></dl>
+{{if not .LastWrite.IsZero}}<p class="muted">Last changed {{ago ($.Data.Now.Sub .LastWrite)}}.</p>{{end}}
+<p class="links"><a href="/search">Search it</a><a href="/book">Read the book</a><a href="/status">Full status</a></p></section>{{end}}
+<section><h2>What agents did since the server started</h2>
+{{if .Tools}}<table class="rows"><tr><th>action</th><th class="wide"></th><th class="num">times</th><th></th><th class="num">usually takes</th><th></th></tr>
+{{range .Tools}}<tr><td><span class="name">{{.Tool}}</span></td><td class="muted wide">{{toolDid .Tool}}</td><td class="num">{{comma .Calls}}</td><td><meter min="0" max="{{$.Data.Busiest}}" value="{{.Calls}}"></meter></td><td class="num">{{took .P50}}</td><td>{{if .Errors}}<span class="warn">{{.Errors}} failed</span>{{end}}</td></tr>{{end}}</table>
+{{else}}<p class="muted">No agent has asked for anything yet.</p>{{end}}</section>
+<p class="controls">{{if $.Refresh}}<span>Updates every {{$.Refresh}} seconds</span><a href="{{.PauseHref}}">Pause updates</a>{{else}}<span>Updates are paused</span><a href="{{.ResumeHref}}">Resume updates</a>{{end}}{{if .Details}}<a href="{{.PlainHref}}">Hide technical details</a>{{else}}<a href="{{.DetailsHref}}">Show technical details</a>{{end}}</p>
+{{if .Details}}<p class="muted">In-memory state of the MCP server hosting this page. Counters cover this process since it started.</p>
 <h2>Server</h2>
 <table><tr><th>version</th><td>{{.Snap.Version}}</td></tr>
 <tr><th>started</th><td>{{dt .Snap.Started}} · up {{dur (.Now.Sub .Snap.Started)}}</td></tr>
@@ -13,6 +36,7 @@
 <h2>Clients</h2><p class="muted">Seen in the last 30 minutes. <b>connected</b>: holds its event stream now · <b>open</b>: session open, no stream · <b>left</b>: session closed.</p>
 <table><tr><th>client</th><th>state</th><th>session</th><th>since</th><th class="num">calls</th><th>last call</th><th>last seen</th></tr>
 {{range .Snap.Sessions}}<tr><td>{{.Client}}{{if .ClientVersion}} <span class="muted">{{.ClientVersion}}</span>{{end}}</td><td>{{if .Stream}}<span class="badge done">connected</span>{{else if .Open}}<span class="badge">open</span>{{else}}<span class="badge stale">left</span>{{end}}</td><td class="muted"><code>{{.Key}}</code></td><td>{{dt .Since}} <span class="muted">({{dur ($.Data.Now.Sub .Since)}} ago)</span></td><td class="num">{{.Calls}}</td><td>{{if not .LastCall.IsZero}}{{dur ($.Data.Now.Sub .LastCall)}} ago{{else}}<span class="muted">none yet</span>{{end}}</td><td>{{dur ($.Data.Now.Sub .LastSeen)}} ago</td></tr>{{end}}</table>
+<p class="muted">{{len .Snap.Sessions}} listed · {{.Streaming}} connected now</p>
 {{if not .Snap.Sessions}}<p class="muted">No clients active.</p>{{end}}
 <h2>In flight</h2>
 <table><tr><th>tool</th><th>client</th><th class="num">running for</th><th>details</th></tr>
@@ -26,4 +50,4 @@
 <table><tr><th>documents</th><td>{{.Ingest.New}} new · {{.Ingest.Revision}} revisions · {{.Ingest.Dedup}} unchanged · {{if .Ingest.Error}}<span class="warn">{{.Ingest.Error}} failed</span>{{else}}0 failed{{end}}</td></tr>
 <tr><th>passages</th><td>{{.Ingest.Chunks}} written · {{.Ingest.Vectors}} vectors stored</td></tr>
 <tr><th>latency</th><td>p50 {{qms .Ingest.P50}} ms · p95 {{qms .Ingest.P95}} ms (embedding included)</td></tr></table>
-<p class="muted">Every ingest, including CLI batches and earlier runs: <a href="/ingest">Ingest</a>.</p>{{end}}{{template "foot" .}}
+<p class="muted">Every ingest, including CLI batches and earlier runs: <a href="/ingest">Ingest</a>.</p>{{end}}{{end}}{{template "foot" .}}

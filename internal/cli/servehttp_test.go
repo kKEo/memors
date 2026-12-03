@@ -165,6 +165,15 @@ func TestServeHTTPHostsMCPAndLiveUI(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("/live: %d", code)
 	}
+	for _, want := range []string{"http-client", "added documents", `<meter min="0" max="1" value="1">`, `href="/live?details=1"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("/live lacks %q", want)
+		}
+	}
+	code, body = get(t, c, base+"/live?details=1")
+	if code != 200 {
+		t.Fatalf("/live?details=1: %d", code)
+	}
 	for _, want := range []string{"http-client", "/tmp/live.db", `<td>ingest</td><td class="num">1</td>`, `href="/live"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("/live lacks %q", want)

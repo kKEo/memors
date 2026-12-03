@@ -155,6 +155,24 @@ func TestClaudeAddCommand(t *testing.T) {
 	}
 }
 
+func TestCodexAddCommand(t *testing.T) {
+	for _, c := range []struct{ kb, url, auth, file, want, export string }{
+		{"default", "http://127.0.0.1:8765", "none", "", `codex mcp add memors --url 'http://127.0.0.1:8765/mcp'`, ""},
+		{"crportal", "http://127.0.0.1:8766", "token", "/h/http-token", `codex mcp add memors-crportal --url 'http://127.0.0.1:8766/mcp' --bearer-token-env-var MEMORS_TOKEN`, `export MEMORS_TOKEN="$(memors-mcp http-token)"`},
+		{"my.kb-ż", "http://127.0.0.1:1", "token", "/etc/it's", `codex mcp add memors-my-kb-ż --url 'http://127.0.0.1:1/mcp' --bearer-token-env-var MEMORS_MY_KB___TOKEN`, `export MEMORS_MY_KB___TOKEN="$(memors-mcp http-token --file '/etc/it'\''s')"`},
+	} {
+		if got := CodexAddCommand(c.kb, c.url, c.auth, c.file, "/h/http-token"); got != c.want {
+			t.Errorf("CodexAddCommand(%s) =\n%s\nwant\n%s", c.kb, got, c.want)
+		}
+		if c.export == "" {
+			continue
+		}
+		if got := CodexTokenExport(c.kb, c.file, "/h/http-token"); got != c.export {
+			t.Errorf("CodexTokenExport(%s) =\n%s\nwant\n%s", c.kb, got, c.export)
+		}
+	}
+}
+
 func TestUpdateItems(t *testing.T) {
 	in := Input{Now: now, Memors: "memors-mcp 1.4.0 at /bin/memors-mcp", MemorsOK: true, TrayUpdate: "v1.5.0", MemorsUpdate: "1.5.0"}
 	got := titles(Build(in), "")

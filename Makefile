@@ -2,7 +2,7 @@ BINARY = memors-mcp
 PKG = ./cmd/memors-mcp/
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
-.PHONY: build snapshot test test-verbose test-race cover fmt vet lint check clean eval golden-update baseline-update spike docs docs-check docs-serve docs-site slides-diagrams start-http tray tray-test tray-app scenario-docs scenario-studio
+.PHONY: build snapshot test test-verbose test-race cover fmt vet lint check clean eval golden-update baseline-update spike docs docs-check docs-serve docs-site slides-diagrams start-http tray tray-test tray-app scenario-docs scenario-studio rebuild-all
 
 build:
 	CGO_ENABLED=0 go build -ldflags "-s -w -X main.version=$(VERSION)" -o $(BINARY) $(PKG)
@@ -155,6 +155,12 @@ tray-app:
 clean:
 	rm -f $(BINARY) coverage.out tray/memors-tray
 	rm -rf site tray/dist
+
+# rebuild-all removes every build output and builds memors-mcp, memors-tray and
+# the docs site again. The steps run one after another, so it is safe with -j.
+rebuild-all:
+	$(MAKE) clean
+	$(MAKE) build tray docs
 
 start-http:
 	MEMORS_KB=crportal memors-mcp serve --http 127.0.0.1:8765

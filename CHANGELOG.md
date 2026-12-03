@@ -5,6 +5,18 @@ All notable changes. Tags follow semantic versioning; each tag has an eval repor
 
 ## [Unreleased]
 
+- **Live page and MemoRS Tray's stats window**: the page is redesigned for people who do not
+  operate the server (#15). It opens with one sentence on the server's state and what needs
+  attention, then the agents by name (Claude Code, Codex) with when each was last active, what
+  is happening now, what the knowledge base holds, and what agents did since the server
+  started in plain words. The technical tables (session handles, p50/p95, ingest throughput)
+  are unchanged behind **Show technical details** (`/live?details=1`). The page reloads every
+  5 seconds instead of 2.
+- **Web UI**: every page follows the system's light or dark appearance.
+- **MemoRS Tray**: **Configure Your Agent…** knows **Codex**. Its page gives the
+  `codex mcp add <name> --url <address>` command and, for a server with a token, the
+  environment variable Codex reads the token from (`--bearer-token-env-var`) with the `export`
+  line that sets it.
 - **Homebrew**: every release now publishes `kkeo/tap/memors-mcp` (Apple silicon, macOS 14+,
   installed from a bottle) and the cask `kkeo/tap/memors-tray` to
   [kKEo/homebrew-tap](https://github.com/kKEo/homebrew-tap), from the sources in `packaging/`.

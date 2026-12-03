@@ -42,6 +42,12 @@ Both must agree on `MEMORS_HOME` and `MEMORS_KB` to see the same file.
 | `MEMORS_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama endpoint for `memors-mcp compact --executor ollama`. Loopback only unless `--allow-remote` |
 | `MEMORS_OLLAMA_MODEL` | none (required) | Ollama model name for the executor. Use a non-thinking instruction model |
 
+## Read by clients, not by memors-mcp
+
+| Variable | Default | Effect |
+|---|---|---|
+| `MEMORS_TOKEN` | unset | The bearer token for Codex, which reads it at each start instead of storing it: `codex mcp add … --bearer-token-env-var MEMORS_TOKEN`. Set it in your shell profile with `export MEMORS_TOKEN="$(memors-mcp http-token)"`. MemoRS Tray's connect page suggests this name for servers on the default token file, and `MEMORS_<NAME>_TOKEN` for a server with a token file of its own. The name is a convention, and memors-mcp never reads it. See [Connecting MCP clients](../install/clients.md) |
+
 ## Renamed
 
 Before the rename to memors-mcp every variable here was spelled `MEMO_*` (for example

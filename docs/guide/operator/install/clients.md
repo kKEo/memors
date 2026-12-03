@@ -90,6 +90,17 @@ claude mcp add --transport http memors https://box.example:8765/mcp \
 Claude Code's configuration. After `memors-mcp http-token --rotate`, restart the server and run
 `claude mcp remove memors` and the `add` line again.
 
+**Codex** reads the token from an environment variable each time it starts, and does not
+store it:
+
+```bash
+codex mcp add memors --url https://box.example:8765/mcp --bearer-token-env-var MEMORS_TOKEN
+export MEMORS_TOKEN="$(memors-mcp http-token)"   # in your shell profile
+```
+
+After a rotation, open a new terminal and start Codex again. Without a token, leave
+`--bearer-token-env-var` out.
+
 **Prometheus** uses the same header (`authorization: { credentials_file: … }` in the scrape
 config).
 

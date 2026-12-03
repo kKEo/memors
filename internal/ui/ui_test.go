@@ -338,22 +338,50 @@ func TestLivePage(t *testing.T) {
 		InFlight: []live.Call{{Tool: "ingest", Client: "claude-code", Started: now.Add(-2 * time.Second), Namespace: "web", RunID: "run-42"}}}}
 	h := New(store, svc, "test", WithLive(src), WithRegistry(reg)).Handler()
 
+	// The overview: plain words, no session handles, no paths.
 	code, body := get(t, h, "/live", "")
 	if code != 200 {
 		t.Fatalf("/live: %d\n%s", code, body)
 	}
-	for _, want := range []string{"claude-code", `<span class="muted">2.1.4</span>`, `<span class="badge done">connected</span>`, `<span class="badge stale">left</span>`, "c0ffee000001", "1 connected now",
-		"/kb/x.db", `href="/ingest/run-42"`, `<td>search</td><td class="num">4</td>`, `<span class="warn">1</span>`, `http-equiv="refresh"`, `href="/live">Live</a>`, "up 1h0m0s"} {
+	for _, want := range []string{"Running for 1 hour. 1 agent is connected and 1 task is in progress.",
+		`<span class="name">Claude Code</span> <span class="muted">2.1.4</span>`, `<span class="badge done">connected</span>`, `<span class="badge left">left</span>`,
+		"1 more left recently", "4 calls", "active just now", "no calls yet",
+		`<span class="name">Claude Code</span> is adding documents to <b>web</b>`, `href="/ingest/run-42"`,
+		`<dd>3</dd><dt>documents</dt>`, `<dd>1</dd><dt>fact</dt>`,
+		`<span class="name">search</span></td><td class="muted wide">looked something up</td><td class="num">4</td><td><meter min="0" max="4" value="4"></meter>`, `<span class="warn">1 failed</span>`,
+		"1 request from agents failed.", `http-equiv="refresh" content="5"`, `href="/live?refresh=off">Pause updates</a>`, `href="/live?details=1">Show technical details</a>`,
+		`href="/live">Live</a>`, "up 1h0m0s"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("/live lacks %q", want)
 		}
+	}
+	for _, hidden := range []string{"c0ffee000001", "/kb/x.db", "p95", "abcdef12", "fedcba98", "style="} {
+		if strings.Contains(body, hidden) {
+			t.Errorf("/live overview shows %q", hidden)
+		}
+	}
+
+	// The technical tables, one link away, keep everything the page had.
+	code, body = get(t, h, "/live?details=1&refresh=off", "")
+	if code != 200 {
+		t.Fatalf("/live?details=1: %d\n%s", code, body)
+	}
+	for _, want := range []string{"claude-code", `<span class="muted">2.1.4</span>`, `<span class="badge stale">left</span>`, "c0ffee000001", "1 connected now",
+		"/kb/x.db", `<td>search</td><td class="num">4</td>`, `<span class="warn">1</span>`,
+		`href="/live?details=1">Resume updates</a>`, `href="/live?refresh=off">Hide technical details</a>`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("/live?details=1 lacks %q", want)
+		}
+	}
+	if strings.Contains(body, `http-equiv="refresh"`) {
+		t.Error("/live?refresh=off still reloads")
 	}
 	for _, raw := range []string{"abcdef12", "fedcba98"} {
 		if strings.Contains(body, raw) {
 			t.Errorf("/live shows the raw session id %q", raw)
 		}
 	}
-	if _, body = get(t, h, "/ingest", ""); !strings.Contains(body, "In flight on this server") || !strings.Contains(body, `http-equiv="refresh"`) {
+	if _, body = get(t, h, "/ingest", ""); !strings.Contains(body, "In flight on this server") || !strings.Contains(body, `http-equiv="refresh" content="2"`) {
 		t.Error("/ingest lacks the in-flight banner")
 	}
 
@@ -436,6 +464,61 @@ func TestLinkMemoURIs(t *testing.T) {
 	for in, want := range cases {
 		if got := linkMemoURIs(in); got != want {
 			t.Errorf("%q:\n got %q\nwant %q", in, got, want)
+		}
+	}
+}
+
+func TestLiveWords(t *testing.T) {
+	for in, want := range map[string]string{"claude-code": "Claude Code", "Codex": "Codex", "my-agent": "my-agent", " ": "Unnamed agent"} {
+		if got := clientName(in); got != want {
+			t.Errorf("clientName(%q) = %q, want %q", in, got, want)
+		}
+	}
+	for d, want := range map[time.Duration]string{20 * time.Second: "just now", 3 * time.Minute: "3 min ago", 2 * time.Hour: "2 h ago", 30 * time.Hour: "yesterday", 96 * time.Hour: "4 days ago"} {
+		if got := ago(d); got != want {
+			t.Errorf("ago(%v) = %q, want %q", d, got, want)
+		}
+	}
+	for d, want := range map[time.Duration]string{time.Second: "1 second", 12 * time.Second: "12 seconds", 90 * time.Second: "1 minute", 3 * time.Hour: "3 hours", 72 * time.Hour: "3 days"} {
+		if got := spell(d); got != want {
+			t.Errorf("spell(%v) = %q, want %q", d, got, want)
+		}
+	}
+	for ms, want := range map[float64]string{0.4: "under 1 ms", 12.4: "12 ms", 1400: "1.4 s"} {
+		if got := took(ms); got != want {
+			t.Errorf("took(%v) = %q, want %q", ms, got, want)
+		}
+	}
+	if got := took(math.NaN()); got != "—" {
+		t.Errorf("took(NaN) = %q", got)
+	}
+	for n, want := range map[int]string{7: "7", 5210: "5,210", 1234567: "1,234,567"} {
+		if got := comma(n); got != want {
+			t.Errorf("comma(%d) = %q, want %q", n, got, want)
+		}
+	}
+	if toolDid("search") == "" || toolDid("nope") != "" || toolDoing("nope") != "is running nope" {
+		t.Error("tool words: a known tool has a description, an unknown one falls back to its name")
+	}
+	if got := liveHeadline(5*time.Minute, 0, 2); got != "Running for 5 minutes. No agents are connected and 2 tasks are in progress." {
+		t.Errorf("liveHeadline = %q", got)
+	}
+}
+
+// The UI's policy is style-src 'self': an inline style attribute would be
+// dropped by the browser, and the pages follow the system appearance.
+func TestStylesheet(t *testing.T) {
+	if !strings.Contains(styleCSS, "prefers-color-scheme:dark") || !strings.Contains(styleCSS, "color-scheme:light dark") {
+		t.Error("the stylesheet has no dark appearance")
+	}
+	entries, err := templateFS.ReadDir("templates")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		b, _ := templateFS.ReadFile("templates/" + e.Name())
+		if strings.Contains(string(b), "style=") {
+			t.Errorf("%s uses an inline style, which the content security policy blocks", e.Name())
 		}
 	}
 }

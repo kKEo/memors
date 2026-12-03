@@ -24,6 +24,8 @@
 <a class="button{{if or (eq .Agent "claude-code") (eq .Agent "")}} primary{{end}}" href="/connect/claude-code?server={{.Server}}&amp;step=2">Choose</a></div>
 <div class="row"><div><div class="label">Claude Desktop</div><div class="hint">The desktop app. The server goes into its configuration file.</div></div>
 <a class="button{{if eq .Agent "claude-desktop"}} primary{{end}}" href="/connect/claude-desktop?server={{.Server}}&amp;step=2">Choose</a></div>
+<div class="row"><div><div class="label">Codex</div><div class="hint">OpenAI's command-line agent. One terminal command adds the server.</div></div>
+<a class="button{{if eq .Agent "codex"}} primary{{end}}" href="/connect/codex?server={{.Server}}&amp;step=2">Choose</a></div>
 <div class="row"><div><div class="label">Other MCP client</div><div class="hint">Cursor, VS Code, Windsurf or any client that speaks MCP over HTTP.</div></div>
 <a class="button{{if eq .Agent "other"}} primary{{end}}" href="/connect/other?server={{.Server}}&amp;step=2">Choose</a></div>
 </section>
@@ -89,6 +91,27 @@
 <div class="row stack"><div>Save the file, then quit Claude Desktop completely (⌘Q) and open it again. It reads the file only when it starts.</div></div>
 </section>
 {{- end}}
+{{- else if eq .Agent "codex"}}
+<p class="lede">Codex keeps its MCP servers in <code>~/.codex/config.toml</code>. One command adds this one.</p>
+<section class="group"><h2>1 · Run this once in a terminal</h2>
+<div class="row stack"><pre class="cmd">{{.CodexCmd}}</pre>
+{{template "copy" (dict "D" . "What" "codex" "Label" "Copy command")}}</div>
+</section>
+{{- if .CodexEnv}}
+<section class="group"><h2>2 · Give Codex the token</h2>
+<div class="row stack">
+<div>Codex does not store the token. It reads it from the <code>{{.CodexVar}}</code> environment variable each time it starts. Add this line to your shell profile (<code>~/.zshrc</code>), then open a new terminal:</div>
+<pre class="cmd">{{.CodexEnv}}</pre>
+{{template "copy" (dict "D" . "What" "codexenv" "Label" "Copy line")}}
+<div class="hint">The line reads the token with <code>{{.TokenCmd}}</code> whenever a terminal opens; the token is never shown here. If the token changes, open a new terminal and start Codex again.</div>
+</div>
+</section>
+{{- end}}
+<section class="group"><h2>Good to know</h2>
+<div class="row stack">
+<div>The server is added for every project: Codex keeps one list of servers for your account. To take it out again, run <code>codex mcp remove {{.Name}}</code>.</div>
+</div>
+</section>
 {{- else}}
 <p class="lede">Add a remote (HTTP) MCP server in your client's MCP settings, with these values.</p>
 <section class="group"><h2>1 · Server address</h2>
@@ -119,6 +142,8 @@
 <div class="row stack">
 {{- if eq .Agent "claude-code"}}
 <div>Start <code>claude</code> in the project folder and type <code>/mcp</code>. <b>{{.Name}}</b> should be listed as connected. In a terminal, <code>claude mcp list</code> shows the same.</div>
+{{- else if eq .Agent "codex"}}
+<div>Start <code>codex</code> and type <code>/mcp</code>. <b>{{.Name}}</b> should be listed with its tools. In a terminal, <code>codex mcp list</code> shows the servers Codex knows.</div>
 {{- else if eq .Agent "claude-desktop"}}
 <div>Start a new chat and open the tools menu of the message box. <b>{{.Name}}</b> should be listed with its tools. If it is missing, Settings › Developer shows the server and its error.</div>
 {{- else}}
@@ -138,7 +163,7 @@
 <div>With the memors-hooks plugin, a second entry <code>plugin:memors-hooks:memors</code> marked as failed is not a problem: it stepped aside for <b>{{.Name}}</b>. Disable it in <code>/mcp</code>.</div>
 <div>If the session start mentions the <code>default</code> knowledge base instead of <b>{{.KB}}</b>, the <code>.memors-kb</code> file is missing from the project folder.</div>
 {{- end}}
-{{- if eq .Auth "token"}}<div>A 401 error means the token is missing or out of date.</div>{{end}}
+{{- if eq .Auth "token"}}<div>A 401 error means the token is missing or out of date.{{if eq .Agent "codex"}} Check that <code>{{.CodexVar}}</code> is set in the terminal that starts Codex: <code>echo ${{.CodexVar}}</code> should print the token.{{end}}</div>{{end}}
 </div>
 </section>
 
@@ -149,6 +174,8 @@
 <div class="row stack">
 {{- if eq .Agent "claude-code"}}
 <div>Type <code>/mcp__{{.Name}}__ask</code>, then your questions. Answers come only from the knowledge base, each claim with its <code>memo://</code> source. Add a namespace to narrow the search: <code>/mcp__{{.Name}}__ask &lt;namespace&gt;</code>.</div>
+{{- else if eq .Agent "codex"}}
+<div>Ask your questions and name the server: <i>"Use {{.Name}} to answer, and give the <code>memo://</code> source of each claim."</i> Codex then calls its <code>search</code> and <code>read</code> tools.</div>
 {{- else if eq .Agent "claude-desktop"}}
 <div>Click <b>+</b> under the message box, choose <b>{{.Name}}</b> › <b>ask</b>, then ask your questions. Answers come only from the knowledge base, each claim with its <code>memo://</code> source.</div>
 {{- else}}
@@ -158,7 +185,7 @@
 </div>
 </section>
 <section class="group"><h2>Optional: teach the agent</h2>
-<div class="row stack">{{if eq .Agent "claude-code"}}<div>The memors-hooks plugin from step 2 does this for you: it brings the skill and looks things up at the right moments. Without the plugin:</div>{{end}}<div>Add <code>SKILL.md</code> from the memors-mcp release to the agent's skills, or a line such as <i>"Search {{.Name}} before answering questions about this project"</i> to its instructions (<code>CLAUDE.md</code> for Claude Code). It then looks things up without being asked.</div></div>
+<div class="row stack">{{if eq .Agent "claude-code"}}<div>The memors-hooks plugin from step 2 does this for you: it brings the skill and looks things up at the right moments. Without the plugin:</div>{{end}}<div>Add <code>SKILL.md</code> from the memors-mcp release to the agent's skills, or a line such as <i>"Search {{.Name}} before answering questions about this project"</i> to its instructions ({{if eq .Agent "codex"}}<code>AGENTS.md</code> for Codex{{else}}<code>CLAUDE.md</code> for Claude Code{{end}}). It then looks things up without being asked.</div></div>
 </section>
 {{- end}}
 
