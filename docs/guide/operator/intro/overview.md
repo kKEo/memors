@@ -59,8 +59,9 @@ Resources mirror the addresses (`memo://doc/{id}`, `memo://chunk/{id}`, …), an
 The first time a process needs an embedding model that is not cached, it downloads the model
 files from Hugging Face into `~/.cache/memors-mcp/models`. Nothing else in the default
 configuration opens an outbound connection. The optional compaction executors
-(Ollama, or an OpenAI-compatible server) and the `--metrics-addr` listener are explicit
-opt-ins, and all are loopback-only by default. See
+and the `--metrics-addr` listener are explicit opt-ins. Ollama, an OpenAI-compatible server
+and the metrics listener are loopback-only by default; the Claude executors (`--executor
+claude`, `claude-foundry`) always call a remote service, and run only when you name them. See
 [Air-gapped installs](../install/air-gapped.md) to avoid even the download.
 
 Design reference: [architecture §1–§4](https://github.com/kKEo/memors/blob/master/docs/architecture.md).

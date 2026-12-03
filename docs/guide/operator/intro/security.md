@@ -12,6 +12,7 @@ security properties come from being local, small and explicit.
 | Web UI | Loopback (`127.0.0.1:0` by default) | GET only, Host header allowlist against DNS rebinding, CSP, no mutating routes. A non-loopback bind needs `--allow-remote` |
 | Metrics endpoint | Off by default; loopback only, with no override | `GET /metrics` only, Host check, 404 for any other path |
 | Compaction executors (`--executor ollama`, `openai`) | Off by default; loopback unless `--allow-remote` | CLI only; no MCP code path reaches them. The `openai` executor sends its API key to another machine over https only |
+| Claude executors (`--executor claude`, `claude-foundry`) | Off by default; **always remote** (the Claude API, or your Microsoft Foundry resource) over https | CLI only; no MCP code path reaches them. Naming the executor is the consent: `--allow-remote` is not asked for. A first-party Anthropic credential is never sent to Foundry |
 
 ## Outbound traffic
 
@@ -23,6 +24,10 @@ security properties come from being local, small and explicit.
 - **A compaction executor**, only when you run `memors-mcp compact --executor ollama` or
   `--executor openai`: the passages and facts of the items it writes go to the configured
   endpoint, which is on this machine unless you pass `--allow-remote`.
+- **A Claude executor**, only when you run `memors-mcp compact --executor claude` or
+  `--executor claude-foundry`: the same content goes to `api.anthropic.com`, or to your
+  Foundry resource (`<resource>.services.ai.azure.com`). This is the one case where content
+  leaves the machine without `--allow-remote`. A dry run sends it too.
 - Nothing else. The server never fetches URLs. Agents fetch content and pass the text to
   `ingest`. There is no telemetry: metrics are pull-only on loopback, logs go to stderr, and
   the call log is a table in your own file.

@@ -276,7 +276,9 @@ sentences that share fewer than half their content words with any source). `lint
 contradictions, orphan entities, missing pages, stale pages and expired facts with addresses.
 Raw rows are never touched; `docs/eval/v1.2.0.md` holds the checksum proof. An optional local
 model (`memors-mcp compact --executor ollama`, or `--executor openai` for any server that speaks
-the OpenAI API) can write page items from the terminal; no other code path knows it exists.
+the OpenAI API) can write page items from the terminal, and so can Claude (`--executor claude`
+for the Claude API, `--executor claude-foundry` for Microsoft Foundry, both through Anthropic's
+Go SDK and always remote); no other code path knows they exist.
 
 ## 11c. Observability (1.4)
 

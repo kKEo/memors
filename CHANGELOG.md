@@ -5,6 +5,13 @@ All notable changes. Tags follow semantic versioning; each tag has an eval repor
 
 ## [Unreleased]
 
+- **Compaction**: `memors-mcp compact --executor claude` writes page, chapter and overview
+  items with a Claude model through the Claude API (`ANTHROPIC_API_KEY`), and
+  `--executor claude-foundry` through Claude on Microsoft Foundry (`ANTHROPIC_FOUNDRY_API_KEY`
+  with `ANTHROPIC_FOUNDRY_RESOURCE` or `ANTHROPIC_FOUNDRY_BASE_URL`; API key sign-in only).
+  `MEMORS_CLAUDE_MODEL` picks the model, or on Foundry the deployment, default
+  `claude-opus-5-5`. Both always send the items' content to a remote service and need no
+  `--allow-remote`. They use Anthropic's Go SDK, a new dependency; memors-mcp stays pure Go.
 - **Open questions**: a new tool, `inquire`, records what an agent looked for and did not find.
   The question waits in the work queue (kind `question`) until a client that can reach the
   sources adds the answer and closes it with `submit(item_id, answer: [addresses])`. Asking an

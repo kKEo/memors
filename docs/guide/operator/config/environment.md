@@ -44,6 +44,11 @@ Both must agree on `MEMORS_HOME` and `MEMORS_KB` to see the same file.
 | `MEMORS_OPENAI_URL` | none (required) | API base of an OpenAI-compatible server for `memors-mcp compact --executor openai`, the part before `/chat/completions`, for example `http://127.0.0.1:1234/v1`. Loopback only unless `--allow-remote` |
 | `MEMORS_OPENAI_MODEL` | none (required) | Model name sent to that server |
 | `MEMORS_OPENAI_API_KEY` | unset | Sent as `Authorization: Bearer …` when set. Local servers usually need none. Refused for a non-loopback `http://` URL, so the key never travels in clear text |
+| `MEMORS_CLAUDE_MODEL` | `claude-opus-5-5` | Model for `memors-mcp compact --executor claude`. With `--executor claude-foundry` it is the **deployment name** in your Foundry resource |
+| `ANTHROPIC_API_KEY` | unset | Credential for `--executor claude`. Anthropic's SDK reads it; without it the SDK tries `ANTHROPIC_AUTH_TOKEN`, then a profile saved by `ant auth login`. Never sent to Foundry |
+| `ANTHROPIC_FOUNDRY_API_KEY` | none (required) | API key of the Foundry resource, for `--executor claude-foundry` |
+| `ANTHROPIC_FOUNDRY_RESOURCE` | none | Foundry resource name; the endpoint becomes `https://<resource>.services.ai.azure.com/anthropic/`. Set this or `ANTHROPIC_FOUNDRY_BASE_URL`, not both |
+| `ANTHROPIC_FOUNDRY_BASE_URL` | none | The full Foundry base URL instead of the resource name, for a private link or a proxy. It must include the `/anthropic` path |
 
 ## Read by clients, not by memors-mcp
 

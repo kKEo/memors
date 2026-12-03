@@ -82,14 +82,53 @@ memors-mcp compact --kinds page --executor openai --apply  # submit
 
 - `MEMORS_OPENAI_URL` and `MEMORS_OPENAI_MODEL` are required; there is no default endpoint.
 - The URL must be loopback unless `--allow-remote` is passed. With `--allow-remote` the
-  passages and facts of every item leave the machine: this is the only way memors-mcp sends
-  knowledge-base content to another host, and it happens only when you ask for it.
+  passages and facts of every item leave the machine: like the Claude executors below, it sends
+  knowledge-base content to another host only when you ask for it.
 - `MEMORS_OPENAI_API_KEY`, when set, is sent as a bearer token. A key is sent to another
   machine over `https://` only.
 - The request asks for structured output (`response_format` with a JSON schema) at
   temperature 0. A server that ignores the schema still works when the model answers with the
   JSON object the prompt asks for; a code fence or a thinking block around it is tolerated.
 - Every page still goes through the same checks, and no MCP code path can reach the executor.
+
+## The optional Claude executors
+
+`--executor claude` writes with a Claude model through the Claude API, and
+`--executor claude-foundry` through Claude on Microsoft Foundry. Both use Anthropic's Go SDK.
+
+```bash
+# Claude API
+export ANTHROPIC_API_KEY=sk-ant-…
+memors-mcp compact --kinds page --executor claude          # dry run
+memors-mcp compact --kinds page --executor claude --apply  # submit
+
+# Microsoft Foundry, with the resource's API key
+export ANTHROPIC_FOUNDRY_API_KEY=…
+export ANTHROPIC_FOUNDRY_RESOURCE=example-resource   # or ANTHROPIC_FOUNDRY_BASE_URL
+export MEMORS_CLAUDE_MODEL=my-claude-deployment      # the deployment name
+memors-mcp compact --kinds page --executor claude-foundry
+```
+
+- **These executors are always remote.** The passages and facts of every item they write go to
+  Anthropic, or to your Foundry resource. Naming the executor is the consent; `--allow-remote`
+  is not needed and changes nothing here. A dry run sends the same content and costs the same
+  tokens: it only skips storing the page.
+- `MEMORS_CLAUDE_MODEL` picks the model, default `claude-opus-5-5`. On Foundry it is the
+  deployment name, which defaults to the model id but can be anything you chose in the portal.
+  A cheaper model such as `claude-haiku-5-5` is often enough for pages.
+- **Claude API credential:** `ANTHROPIC_API_KEY`, else `ANTHROPIC_AUTH_TOKEN`, else a profile
+  saved by `ant auth login`.
+- **Foundry credential:** the API key only. Microsoft Entra ID sign-in is not supported, so
+  Claude Mythos deployments, which accept nothing else, cannot be used.
+- The request asks for structured output (`output_config.format`), so the model must support
+  it. It sets no temperature, thinking or effort: the model's defaults apply.
+- On the Claude API, requests to `claude-fable-5-2`, `claude-fable-5-1`, `claude-opus-5-5`,
+  `claude-opus-5` and `claude-sonnet-5-5` carry `fallbacks: "default"` (beta
+  `server-side-fallback-2026-07-01`): when the model declines an item on policy grounds, the
+  API serves it with another model in the same call. Foundry has no such fallback. A request
+  that is still declined, or a page cut off at 16,000 output tokens, fails with a message and
+  the item stays open for you or an agent.
+- Every page still goes through the same checks, and no MCP code path can reach the executors.
 
 ## Observing it
 

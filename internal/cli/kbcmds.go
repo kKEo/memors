@@ -1568,9 +1568,9 @@ func runGraph(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 }
 
 // runCompact proposes compaction work; with --executor it also does the page,
-// chapter and overview items through a model (ollama, or openai for any
-// server that speaks the OpenAI API) and submits them (dry run unless
-// --apply). The server never writes a page; this command is the client.
+// chapter and overview items through a model (ollama, openai for any server
+// that speaks the OpenAI API, claude or claude-foundry) and submits them (dry
+// run unless --apply). The server never writes a page; this command is the client.
 func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("compact", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -1578,9 +1578,9 @@ func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) er
 	kinds := fs.String("kinds", "", "comma-separated: page,stale,conflict,merge,duplicate,outline,topic,overview (default: all)")
 	lint := fs.Bool("lint", false, "also print lint findings")
 	asJSON := fs.Bool("json", false, "print JSON")
-	executor := fs.String("executor", "", "write page, chapter and overview items with a model: ollama (MEMORS_OLLAMA_URL, MEMORS_OLLAMA_MODEL) or openai, any OpenAI-compatible server (MEMORS_OPENAI_URL, MEMORS_OPENAI_MODEL, MEMORS_OPENAI_API_KEY)")
+	executor := fs.String("executor", "", "write page, chapter and overview items with a model: ollama (MEMORS_OLLAMA_URL, MEMORS_OLLAMA_MODEL) openai, any OpenAI-compatible server (MEMORS_OPENAI_URL, MEMORS_OPENAI_MODEL, MEMORS_OPENAI_API_KEY), claude, the Claude API (ANTHROPIC_API_KEY, MEMORS_CLAUDE_MODEL), or claude-foundry, Claude on Microsoft Foundry (ANTHROPIC_FOUNDRY_API_KEY, ANTHROPIC_FOUNDRY_RESOURCE, MEMORS_CLAUDE_MODEL)")
 	apply := fs.Bool("apply", false, "with --executor: submit the pages instead of a dry run, then go on to the chapters and the overview they unlock")
-	allowRemote := fs.Bool("allow-remote", false, "with --executor: allow a non-loopback MEMORS_OLLAMA_URL or MEMORS_OPENAI_URL")
+	allowRemote := fs.Bool("allow-remote", false, "with --executor ollama or openai: allow a non-loopback MEMORS_OLLAMA_URL or MEMORS_OPENAI_URL (the claude executors are always remote and do not need it)")
 	if _, err := parseInterspersed(fs, args); err != nil {
 		return err
 	}
@@ -1640,8 +1640,12 @@ func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) er
 			ex, err = compact.NewOllama(os.Getenv("MEMORS_OLLAMA_URL"), os.Getenv("MEMORS_OLLAMA_MODEL"), *allowRemote)
 		case "openai":
 			ex, err = compact.NewOpenAI(os.Getenv("MEMORS_OPENAI_URL"), os.Getenv("MEMORS_OPENAI_MODEL"), os.Getenv("MEMORS_OPENAI_API_KEY"), *allowRemote)
+		case "claude":
+			ex = compact.NewClaude(os.Getenv("MEMORS_CLAUDE_MODEL"))
+		case "claude-foundry":
+			ex, err = compact.NewClaudeFoundry(os.Getenv("MEMORS_CLAUDE_MODEL"), os.Getenv("ANTHROPIC_FOUNDRY_API_KEY"), os.Getenv("ANTHROPIC_FOUNDRY_RESOURCE"), os.Getenv("ANTHROPIC_FOUNDRY_BASE_URL"))
 		default:
-			err = fmt.Errorf("unknown executor %q (ollama or openai)", *executor)
+			err = fmt.Errorf("unknown executor %q (ollama, openai, claude or claude-foundry)", *executor)
 		}
 		if err != nil {
 			return err
