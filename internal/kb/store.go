@@ -774,3 +774,6 @@ func (s *Store) Reindex(ctx context.Context, progress func(done, total int)) (in
 
 // SetNow replaces the clock (tests, eval fixtures with explicit dates).
 func (s *Store) SetNow(f func() time.Time) { s.now = f }
+
+// Now is the store's clock: the time a write made now would carry.
+func (s *Store) Now() time.Time { return s.now() }

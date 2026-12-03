@@ -35,12 +35,15 @@ Both must agree on `MEMORS_HOME` and `MEMORS_KB` to see the same file.
 | `MEMORS_METRICS_ADDR` | empty (off) | Same as `serve --metrics-addr`: serve Prometheus metrics at `http://<addr>/metrics`. Loopback addresses only |
 | `MEMORS_QUERY_LOG` | unset | `1` records every search in `query_log` and every tool call in `call_log`, in the same file. See [Call and query logs](../monitoring/call-log.md) |
 
-## Compaction executor (CLI only)
+## Compaction executors (CLI only)
 
 | Variable | Default | Effect |
 |---|---|---|
 | `MEMORS_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama endpoint for `memors-mcp compact --executor ollama`. Loopback only unless `--allow-remote` |
 | `MEMORS_OLLAMA_MODEL` | none (required) | Ollama model name for the executor. Use a non-thinking instruction model |
+| `MEMORS_OPENAI_URL` | none (required) | API base of an OpenAI-compatible server for `memors-mcp compact --executor openai`, the part before `/chat/completions`, for example `http://127.0.0.1:1234/v1`. Loopback only unless `--allow-remote` |
+| `MEMORS_OPENAI_MODEL` | none (required) | Model name sent to that server |
+| `MEMORS_OPENAI_API_KEY` | unset | Sent as `Authorization: Bearer …` when set. Local servers usually need none. Refused for a non-loopback `http://` URL, so the key never travels in clear text |
 
 ## Read by clients, not by memors-mcp
 

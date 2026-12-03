@@ -7,7 +7,7 @@ scrapes.
 
 | Test | Golden file | Guards | Re-record with |
 |---|---|---|---|
-| `TestListToolsGolden` (`internal/server`) | `internal/server/testdata/tools.golden.json` | The `tools/list` response: names, descriptions, input and output schemas of the ten tools | `make golden-update` |
+| `TestListToolsGolden` (`internal/server`) | `internal/server/testdata/tools.golden.json` | The `tools/list` response: names, descriptions, input and output schemas of the eleven tools | `make golden-update` |
 | `TestLiveJSONGolden` (`internal/ui`) | `internal/ui/testdata/live.golden.json` | The `/live.json` snapshot that MemoRS Tray and the live page read | `make golden-update` |
 | `TestPromTextGolden` (`internal/obs`) | `internal/obs/testdata/metrics.golden.txt` | The Prometheus text exposition | `UPDATE_GOLDEN=1 go test ./internal/obs/ -run TestPromTextGolden` |
 | `TestGolden` (`internal/eval/scenario/diagram`) | `diagram/testdata/*.short.svg`, `*.inline.svg` | The scenario pictures | `make golden-update` |

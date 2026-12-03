@@ -4,7 +4,7 @@
 - [Assistants forget, and notes cannot vouch for themselves](02-problem.md)
 - [Source in, source out](03-idea.md)
 - [It runs on your computer](04-where-it-runs.md)
-- [Ten tools, one knowledge base](05-tools.md)
+- [Eleven tools, one knowledge base](05-tools.md)
 - [Everything kept has an address](06-what-goes-in.md)
 - [Trust: who vouched for what](07-trust.md)
 - [Facts keep their history](08-facts-and-time.md)

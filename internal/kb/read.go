@@ -352,7 +352,10 @@ func (s *Store) Status(ctx context.Context) (*Status, error) {
 	if err := one(&st.Pages.StalePages, `SELECT COUNT(*) FROM pages WHERE deleted_at IS NULL AND stale = 1`); err != nil {
 		return nil, err
 	}
-	if err := one(&st.Pages.OpenWorkItems, `SELECT COUNT(*) FROM work_items WHERE state = 'open'`); err != nil {
+	if err := one(&st.Pages.OpenWorkItems, `SELECT COUNT(*) FROM work_items WHERE state = 'open' AND kind <> 'question'`); err != nil {
+		return nil, err
+	}
+	if err := one(&st.Pages.OpenQuestions, `SELECT COUNT(*) FROM work_items WHERE state = 'open' AND kind = 'question'`); err != nil {
 		return nil, err
 	}
 	if err := one(&st.JobsFailed, `SELECT COUNT(*) FROM jobs WHERE state = 'failed'`); err != nil {

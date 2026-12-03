@@ -24,7 +24,7 @@ serialise writers.
 
 | Package | Responsibility |
 |---|---|
-| `internal/server` | The ten MCP tools and the `memo://` resources; request middleware (metrics, logs, call log) |
+| `internal/server` | The eleven MCP tools and the `memo://` resources; request middleware (metrics, logs, call log) |
 | `internal/cli` | Commands, configuration resolution, serve and UI wiring |
 | `internal/retrieve` | The search pipeline: arms, fusion, recency, cutoff, budget, explain |
 | `internal/kb` | Schema and migrations, ingest, facts, trust, time, graph tables, pages, export |
@@ -33,7 +33,7 @@ serialise writers.
 | `internal/ui` | The read-only web UI (`html/template`, embedded assets) |
 | `internal/obs` | Metrics registry, Prometheus exposition, logging setup |
 
-## The ten MCP tools
+## The eleven MCP tools
 
 | Tool | Writes? | Purpose |
 |---|---|---|
@@ -44,8 +44,9 @@ serialise writers.
 | `forget` | yes | Retire a document or fact with a reason (agent-written records only) |
 | `promote` | via a human | Ask a human to raise trust, through an elicitation dialog or a CLI command |
 | `explore` | no | Walk the entity graph from one name |
-| `compact` | work items | Propose pages, refreshes, conflict and merge decisions, duplicates |
-| `submit` | yes | Hand back a page or a decision for a work item; checked before it is stored |
+| `inquire` | work items | Record a question the knowledge base could not answer, for a client that can reach the sources |
+| `compact` | work items | Propose pages, refreshes, conflict and merge decisions, duplicates; list open questions |
+| `submit` | yes | Hand back a page, a decision or the answer to a question for a work item; checked before it is stored |
 | `status` | no | Namespaces, model, pending vectors, jobs, graph and page counts |
 
 \* `search` writes only to the opt-in query log.
@@ -57,8 +58,9 @@ Resources mirror the addresses (`memo://doc/{id}`, `memo://chunk/{id}`, …), an
 
 The first time a process needs an embedding model that is not cached, it downloads the model
 files from Hugging Face into `~/.cache/memors-mcp/models`. Nothing else in the default
-configuration opens an outbound connection. The optional Ollama executor and the
-`--metrics-addr` listener are explicit opt-ins, and both are loopback-only by default. See
+configuration opens an outbound connection. The optional compaction executors
+(Ollama, or an OpenAI-compatible server) and the `--metrics-addr` listener are explicit
+opt-ins, and all are loopback-only by default. See
 [Air-gapped installs](../install/air-gapped.md) to avoid even the download.
 
 Design reference: [architecture §1–§4](https://github.com/kKEo/memors/blob/master/docs/architecture.md).

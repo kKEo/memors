@@ -29,6 +29,7 @@
     - [b3-human-corrects-agent-holds-old-id](scenarios/log/b3-human-corrects-agent-holds-old-id.md)
     - [b6-promote-then-agent-revises](scenarios/log/b6-promote-then-agent-revises.md)
     - [b8-elicitation-several-clients](scenarios/log/b8-elicitation-several-clients.md)
+    - [c11-question-for-the-expert](scenarios/log/c11-question-for-the-expert.md)
     - [c2-two-agents-disagree](scenarios/log/c2-two-agents-disagree.md)
     - [c3-spoofed-actor](scenarios/log/c3-spoofed-actor.md)
     - [c4-stale-reingest](scenarios/log/c4-stale-reingest.md)

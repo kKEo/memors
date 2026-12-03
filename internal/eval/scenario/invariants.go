@@ -79,8 +79,13 @@ var Invariants = []invariant{
 			if unchanged, _ := o.out["unchanged"].(bool); !unchanged {
 				return fmt.Errorf("ingest wrote a revision and no audit row")
 			}
-		case "remember", "forget", "demote", "merge", "reject":
+		case "remember", "forget", "demote", "merge", "reject", "expert":
 			return fmt.Errorf("%s succeeded and wrote no audit row", st.Op)
+		case "inquire":
+			// A question answered before returns that answer and writes nothing.
+			if _, opened := o.out["item_id"].(string); opened {
+				return fmt.Errorf("inquire recorded a question and wrote no audit row")
+			}
 		case "promote":
 			if applied, _ := o.out["applied"].(bool); applied || o.out["applied"] == nil {
 				return fmt.Errorf("promote applied and wrote no audit row")

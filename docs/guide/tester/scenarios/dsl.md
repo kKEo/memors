@@ -55,7 +55,7 @@ actors:
 
 | Field | Applies to | Meaning |
 |---|---|---|
-| `kind` | all | `agent`: an MCP client session calling the ten tools. `human`: the CLI channel |
+| `kind` | all | `agent`: an MCP client session calling the eleven tools. `human`: the CLI channel |
 | `client` | all | For an agent, its `ClientInfo.Name`, which audit rows and the live page show. For a human, the actor name in audit. Default: the actor key |
 | `elicitation` | agents | How the client answers a dialog (for example "raise this fact's trust?"): `none` (default, the client cannot show dialogs), `accept`, `decline`, `cancel` |
 | `channel` | humans | Only `cli` is supported |
@@ -88,10 +88,10 @@ assistants connected to one server.
 | `note` | Free text, shown in the picture and the step table. Say why the step matters, or which gap it shows |
 | `parallel` | A group of sub-steps run at once (see below) |
 
-### Agent operations: the ten MCP tools
+### Agent operations: the eleven MCP tools
 
-`ingest`, `search`, `read`, `remember`, `forget`, `promote`, `explore`, `compact`, `submit`,
-`status`.
+`ingest`, `search`, `read`, `remember`, `forget`, `promote`, `explore`, `inquire`, `compact`,
+`submit`, `status`.
 
 The arguments are the tool's own input schema. The server validates them, so a wrong name
 fails the step with the tool's validation message. A tool error fails the step unless the step
@@ -108,8 +108,10 @@ a "needs a human" error and writes no audit row.
 | `forget` | `uri`, `reason`, `redact` | |
 | `promote`, `demote` | `uri`, `to` | |
 | `merge`, `reject` | `id`, or `a` and `b` (the two names) | Accept or reject an open merge candidate |
+| `inquire` | `question`, `context`, `namespace`, `scope: {library, version, tags}`, `about`, `tried`, `reopen` | Records a question. Output: `item_id`, `created`, `asks`, `answered` |
+| `expert` | `namespace`, `actor`, `library`, `sources`, `remove` | Registers the client `actor` as an expert for the namespace, or removes it with `remove: true` |
 | `compact` | `namespace`, `kinds` | Proposes work items, like `memors-mcp compact` |
-| `submit` | `item_id`, `title`, `content`, `keep`, `accept`, `skip`, `reason`, `dry_run` | Resolves a work item |
+| `submit` | `item_id`, `title`, `content`, `keep`, `accept`, `answer`, `skip`, `reason`, `dry_run` | Resolves a work item; `answer` lists the addresses that answer a question item |
 | `lint` | `namespace` | Output: `findings` |
 | `verify` | `repair` | Output: `problems`, `repaired`, `clean` |
 | `backfill` | | Output: `embedded` |
@@ -183,7 +185,7 @@ may be used in its own `expect`, for example `audit: [{op: remember, target: $f1
 
 Counter names for `status` include `live_documents`, `sources`, `revisions`, `chunks`,
 `facts`, `jobs_queued`, `jobs_failed`, `pages.pages`, `pages.stale_pages`,
-`pages.open_work_items`, `graph.entities`, `graph.mentions` and `graph.edges`. Run a scenario
+`pages.open_work_items`, `pages.open_questions`, `graph.entities`, `graph.mentions` and `graph.edges`. Run a scenario
 with `--json` to see every counter after every step.
 
 Expectations are checked only where written. Everything else is left to the invariants,

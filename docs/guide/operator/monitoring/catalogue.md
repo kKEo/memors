@@ -28,7 +28,7 @@ Bucket sets:
 | `memors_mcp_prompt_gets_total` | C | `prompt` = `ask`, `unknown`; `outcome` = `ok`, `error` | Prompts fetched by clients |
 | `memors_mcp_sessions_total` | C | `client` | Sessions started, by client name |
 
-`tool` is one of the ten tool names, or `unknown` when a client calls a tool the server does
+`tool` is one of the eleven tool names, or `unknown` when a client calls a tool the server does
 not have; such a call has `outcome="error"`. Clients cannot add label values.
 
 ## Search
@@ -81,7 +81,8 @@ not have; such a call has `outcome="error"`. Clients cannot add label values.
 | `memors_kb_merge_review_open` | — | Open merge candidates awaiting a human |
 | `memors_kb_pages` | — | Curated pages |
 | `memors_kb_pages_stale` | — | Stale pages |
-| `memors_kb_work_items_open` | — | Open compaction work items |
+| `memors_kb_work_items_open` | — | Open compaction work items (questions not included) |
+| `memors_kb_questions_open` | — | Open questions: things asked for that the knowledge base does not hold yet |
 | `memors_kb_jobs_queued` | — | Jobs queued or running |
 | `memors_kb_jobs_failed` | — | Jobs failed |
 | `memors_kb_pending_embeddings` | `model` | Passages without a vector for that model |

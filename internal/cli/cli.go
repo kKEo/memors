@@ -154,6 +154,12 @@ func Main(ctx context.Context, version string, args []string, stdout, stderr io.
 		err = runCompact(ctx, rest, stdout, stderr)
 	case "submit":
 		err = runSubmit(ctx, rest, stdout, stderr)
+	case "inquire":
+		err = runInquire(ctx, rest, stdout, stderr)
+	case "questions":
+		err = runQuestions(ctx, rest, stdout, stderr)
+	case "expert":
+		err = runExpert(ctx, rest, stdout, stderr)
 	case "lint":
 		err = runLint(ctx, rest, stdout, stderr)
 	case "pages":
@@ -201,9 +207,15 @@ Usage:
   memors-mcp trust ls | promote <uri> --to user|curated | demote <uri> --to agent|user
   memors-mcp explore <name> [--ns --hops 1|2 --as-of --json]   walk the graph index from one entity
   memors-mcp graph merges [--state] | merge <id> | reject <id> | rebuild [--ns]   review near-duplicate names; re-extract mentions
-  memors-mcp compact [--ns --kinds page,stale,conflict,merge,duplicate,outline,topic,overview --lint --json] [--executor ollama --apply]
+  memors-mcp compact [--ns --kinds page,stale,conflict,merge,duplicate,outline,topic,overview --lint --json] [--executor ollama|openai --apply]
                                    propose compaction work (pages, the book's outline, chapters and overview, conflicts, merges, duplicates)
-  memors-mcp submit <item-id> [--content-file f.md --title t | --outline-file o.md | --keep <memo://fact/..> | --accept|--reject | --skip] [--reason ..] [--dry-run]
+  memors-mcp submit <item-id> [--content-file f.md --title t | --outline-file o.md | --keep <memo://fact/..> | --accept|--reject | --answer <memo://..>[,..] | --skip] [--reason ..] [--dry-run]
+  memors-mcp inquire "<question>" [--ns --context <why> --library --version --about a,b --tried "q1,q2" --reopen]
+                                   record that something is missing from the knowledge base
+  memors-mcp questions [--ns --state open|done|skipped|all --for <client name> --json]
+                                   list what was asked for and not found; close one with submit --answer
+  memors-mcp expert add --ns <name> --actor <client name> [--library <l> --sources "<text>"] | ls [--ns --json] | remove --ns <name> --actor <client name> [--library <l>]
+                                   the clients that are told about open questions (routing, not a permission)
   memors-mcp lint [--ns --json]      contradictions, orphan entities, missing or stale pages, expired facts, holes in the book
   memors-mcp pages ls [--ns --stale --json]   list curated pages
   memors-mcp outline show [--ns] | apply <file|-> [--ns --dry-run]
@@ -231,6 +243,8 @@ Environment:
   MEMORS_PROFILE   ranking profile (default "default"); overrides in $MEMORS_HOME/profiles.json
   MEMORS_RERANK=1  attach the cross-encoder reranker (used by the precise profile)
   MEMORS_OLLAMA_URL, MEMORS_OLLAMA_MODEL   optional local model for 'compact --executor ollama' (loopback by default)
+  MEMORS_OPENAI_URL, MEMORS_OPENAI_MODEL, MEMORS_OPENAI_API_KEY
+                                           optional OpenAI-compatible server for 'compact --executor openai' (loopback by default)
   MEMORS_METRICS_ADDR   same as 'serve --metrics-addr' (loopback only)
   MEMORS_HTTP_ADDR      same as 'serve --http' (loopback unless --allow-remote)
   MEMORS_SERVE_SHARED=1 let 'serve' start although a 'serve --http' already serves this knowledge base (default: refuse and name it)

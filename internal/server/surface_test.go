@@ -472,3 +472,80 @@ func TestAskPrompt(t *testing.T) {
 		t.Fatalf("unknown namespace: %v", err)
 	}
 }
+
+// search finds nothing and points at inquire → inquire records the question
+// → it is hidden from ordinary compaction and routed to the registered
+// expert → the expert adds the source and submits it as the answer (dry run
+// first) → asking again returns the answer.
+func TestInquireAnswerRoundTrip(t *testing.T) {
+	cs, store := newTestSession(t)
+	ctx := context.Background()
+	miss := callTool(t, cs, "search", map[string]any{"query": "invoice numbering scheme", "scope": map[string]any{"namespaces": []string{"billing"}}})
+	if out := structured[SearchOut](t, miss); len(out.Results) != 0 || !strings.Contains(out.Hint, "inquire(") || !strings.Contains(resultText(miss), "inquire(") {
+		t.Fatalf("a miss should point at inquire: %+v / %s", out, resultText(miss))
+	}
+	if res := callTool(t, cs, "inquire", map[string]any{"question": " "}); !res.IsError {
+		t.Fatal("an empty question was accepted")
+	}
+	args := map[string]any{"question": "How are invoice numbers assigned?", "context": "writing the export job", "namespace": "billing", "tried": []string{"invoice numbering scheme"}}
+	asked := structured[InquireOut](t, callTool(t, cs, "inquire", args))
+	if !asked.Created || asked.ItemID == "" || asked.Asks != 1 || len(asked.Experts) != 0 {
+		t.Fatalf("inquire: %+v", asked)
+	}
+	st := structured[StatusOut](t, callTool(t, cs, "status", nil))
+	if st.Pages.OpenQuestions != 1 || st.Pages.OpenWorkItems != 0 || st.QuestionsForYou != 0 {
+		t.Fatalf("status before registration: %+v for_you=%d", st.Pages, st.QuestionsForYou)
+	}
+	// Nobody is registered: tidying work does not include the question,
+	// asking for the kind does.
+	if out := structured[CompactOut](t, callTool(t, cs, "compact", map[string]any{"namespace": "billing"})); len(out.Items) != 0 || out.Open != 0 {
+		t.Fatalf("compact without kinds lists another client's question: %+v", out)
+	}
+	listed := structured[CompactOut](t, callTool(t, cs, "compact", map[string]any{"kinds": []string{"question"}}))
+	if len(listed.Items) != 1 || listed.Items[0].ID != asked.ItemID || listed.Items[0].Kind != "question" {
+		t.Fatalf("compact kinds=question: %+v", listed)
+	}
+
+	if _, err := store.AddExpert(ctx, "billing", "", "test-client", "the billing repository", "cli", kb.ChannelCLI); err != nil {
+		t.Fatal(err)
+	}
+	again := structured[InquireOut](t, callTool(t, cs, "inquire", args))
+	if again.Created || again.ItemID != asked.ItemID || again.Asks != 2 || len(again.Experts) != 1 {
+		t.Fatalf("second inquire: %+v", again)
+	}
+	statusRes := callTool(t, cs, "status", nil)
+	if st := structured[StatusOut](t, statusRes); st.QuestionsForYou != 1 || !strings.Contains(resultText(statusRes), "1 for you") {
+		t.Fatalf("status after registration: for_you=%d / %s", st.QuestionsForYou, resultText(statusRes))
+	}
+	mine := structured[CompactOut](t, callTool(t, cs, "compact", map[string]any{}))
+	if len(mine.Items) != 1 || mine.Items[0].ID != asked.ItemID {
+		t.Fatalf("compact for the expert: %+v", mine)
+	}
+	if payload, _ := mine.Items[0].Payload.(map[string]any); payload["for_you"] != true || payload["asks"] != float64(2) || !strings.Contains(mine.Hint, "question item") {
+		t.Fatalf("question payload: %+v / hint %q", mine.Items[0].Payload, mine.Hint)
+	}
+
+	if res := callTool(t, cs, "submit", map[string]any{"item_id": asked.ItemID}); !res.IsError {
+		t.Fatal("a question was closed without an answer")
+	}
+	doc := structured[IngestOut](t, callTool(t, cs, "ingest", map[string]any{"content": "# Invoice numbers\n\nInvoice numbers are assigned per legal entity and year: INV-<entity>-<year>-<sequence>.\n", "namespace": "billing",
+		"source": map[string]any{"uri": "https://billing.example/numbering", "title": "Invoice numbers", "kind": "doc", "origin": "web"}}))
+	dry := structured[SubmitOut](t, callTool(t, cs, "submit", map[string]any{"item_id": asked.ItemID, "answer": []string{doc.URI}, "dry_run": true}))
+	if dry.Applied || len(dry.Answers) != 1 || len(dry.Warnings) != 0 {
+		t.Fatalf("dry run: %+v", dry)
+	}
+	done := structured[SubmitOut](t, callTool(t, cs, "submit", map[string]any{"item_id": asked.ItemID, "answer": []string{doc.URI}, "reason": "from the billing repository"}))
+	if !done.Applied || done.Kind != "question" {
+		t.Fatalf("submit: %+v", done)
+	}
+	if st := structured[StatusOut](t, callTool(t, cs, "status", nil)); st.Pages.OpenQuestions != 0 || st.QuestionsForYou != 0 {
+		t.Fatalf("status after the answer: %+v", st.Pages)
+	}
+	after := structured[InquireOut](t, callTool(t, cs, "inquire", args))
+	if after.Created || after.ItemID != "" || len(after.Answered) != 1 || after.Answered[0] != doc.URI {
+		t.Fatalf("inquire after the answer: %+v", after)
+	}
+	if hit := structured[SearchOut](t, callTool(t, cs, "search", map[string]any{"query": "invoice numbers assigned", "scope": map[string]any{"namespaces": []string{"billing"}}})); len(hit.Results) == 0 {
+		t.Fatal("the answer is not found by search")
+	}
+}

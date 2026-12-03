@@ -5,6 +5,23 @@ All notable changes. Tags follow semantic versioning; each tag has an eval repor
 
 ## [Unreleased]
 
+- **Open questions**: a new tool, `inquire`, records what an agent looked for and did not find.
+  The question waits in the work queue (kind `question`) until a client that can reach the
+  sources adds the answer and closes it with `submit(item_id, answer: [addresses])`. Asking an
+  open question again counts the ask instead of duplicating it, and asking an answered one
+  returns the answer. `memors-mcp expert add --ns <name> --actor <client name>` registers the
+  clients that are told first: `status` reports `questions_for_you` and `compact` lists their
+  questions ahead of tidying work. Registration routes questions and is not a permission; any
+  client may answer, and answers keep trust `agent`. A search that finds nothing now ends with
+  a hint that names `inquire`. New commands `inquire`, `questions` and `expert`, a `--answer`
+  flag on `submit`, the gauge `memors_kb_questions_open` (`memors_kb_work_items_open` no longer
+  counts questions), and schema migration 7 (`experts`). The server now has eleven tools.
+- **Compaction**: `memors-mcp compact --executor openai` writes page, chapter and overview
+  items through any server that speaks the OpenAI chat completions API (LM Studio, llama.cpp,
+  vLLM, Ollama's `/v1`, a hosted service). `MEMORS_OPENAI_URL` is the API base and
+  `MEMORS_OPENAI_MODEL` the model; `MEMORS_OPENAI_API_KEY` is optional. Loopback unless
+  `--allow-remote`, and a key is sent to another machine over https only. Like the Ollama
+  executor it is CLI only, and its pages go through the same checks.
 - **Live page and MemoRS Tray's stats window**: the page is redesigned for people who do not
   operate the server (#15). It opens with one sentence on the server's state and what needs
   attention, then the agents by name (Claude Code, Codex) with when each was last active, what

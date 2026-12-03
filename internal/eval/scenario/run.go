@@ -624,6 +624,8 @@ func (r *Runner) bindOf(ctx context.Context, st Step, out map[string]any) (map[s
 		b[""], _ = out["uri"].(string)
 	case "submit":
 		b[""], _ = out["page_uri"].(string)
+	case "inquire":
+		b[""], _ = out["item_id"].(string)
 	case "compact":
 		items, _ := out["items"].([]any)
 		var chosen map[string]any
@@ -883,7 +885,7 @@ func (r *Runner) humanOp(ctx context.Context, name string, a Actor, op string, a
 		_ = r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM work_items WHERE state = 'open'`).Scan(&open)
 		return toMap(map[string]any{"items": list, "open": open})
 	case "submit":
-		res := compact.Result{Title: str(args, "title"), Content: str(args, "content"), Keep: str(args, "keep"), Reason: str(args, "reason"), Skip: boolArg(args, "skip")}
+		res := compact.Result{Title: str(args, "title"), Content: str(args, "content"), Keep: str(args, "keep"), Reason: str(args, "reason"), Answer: strs(args, "answer"), Skip: boolArg(args, "skip")}
 		if v, ok := args["accept"].(bool); ok {
 			res.Accept = &v
 		}
@@ -892,6 +894,32 @@ func (r *Runner) humanOp(ctx context.Context, name string, a Actor, op string, a
 			return nil, err
 		}
 		return toMap(rep)
+	case "inquire":
+		scope, _ := args["scope"].(map[string]any)
+		res, err := compact.Inquire(ctx, r.store, compact.InquireInput{Namespace: str(args, "namespace"), Question: str(args, "question"), Context: str(args, "context"),
+			Scope: &compact.QuestionScope{Library: str(scope, "library"), Version: str(scope, "version"), Tags: strs(scope, "tags")}, About: strs(args, "about"), Tried: strs(args, "tried"),
+			Reopen: boolArg(args, "reopen"), Actor: actor, Channel: ch})
+		if err != nil {
+			return nil, err
+		}
+		out := map[string]any{"created": res.Created, "asks": res.Asks, "answered": res.Answered}
+		if res.Item != nil {
+			out["item_id"] = res.Item.ID
+		}
+		return toMap(out)
+	case "expert":
+		ns, library, who := str(args, "namespace"), str(args, "library"), str(args, "actor")
+		if boolArg(args, "remove") {
+			if err := r.store.RemoveExpert(ctx, ns, library, who, actor, ch); err != nil {
+				return nil, err
+			}
+			return map[string]any{"removed": true}, nil
+		}
+		e, err := r.store.AddExpert(ctx, ns, library, who, str(args, "sources"), actor, ch)
+		if err != nil {
+			return nil, err
+		}
+		return toMap(e)
 	case "lint":
 		findings, err := compact.Lint(ctx, r.store, str(args, "namespace"), r.now)
 		if err != nil {

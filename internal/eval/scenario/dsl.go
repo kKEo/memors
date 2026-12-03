@@ -199,6 +199,7 @@ type Expect struct {
 	AuditNone bool          `yaml:"audit_none,omitempty"`
 	// Status compares status counters (live_documents, facts, chunks,
 	// sources, revisions, jobs_queued, pages.pages, pages.open_work_items,
+	// pages.open_questions,
 	// graph.entities, …).
 	Status map[string]any `yaml:"status,omitempty"`
 }
@@ -220,8 +221,8 @@ type AuditExpect struct {
 }
 
 var (
-	agentOps = set("ingest", "search", "read", "remember", "forget", "promote", "explore", "compact", "submit", "status")
-	humanOps = set("ingest", "remember", "forget", "promote", "demote", "merge", "reject", "compact", "submit", "lint", "verify", "backfill", "status", "search", "read", "history", "facts")
+	agentOps = set("ingest", "search", "read", "remember", "forget", "promote", "explore", "inquire", "compact", "submit", "status")
+	humanOps = set("ingest", "remember", "forget", "promote", "demote", "merge", "reject", "inquire", "expert", "compact", "submit", "lint", "verify", "backfill", "status", "search", "read", "history", "facts")
 	tiers    = set("ci", "nightly", "binary")
 	answers  = set("none", "accept", "decline", "cancel")
 	crashAts = set("before-vectors")

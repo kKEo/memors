@@ -20,7 +20,7 @@ includes far more than unit tests:
 | Inside `go test ./...` | What it protects | Page |
 |---|---|---|
 | Package tests | Each package's behaviour, with real SQLite files in temporary directories | [What is tested where](start/map.md) |
-| Contract goldens | The ten-tool MCP surface, `/live.json`, the metric text, the scenario pictures | [Contract and golden tests](gates/goldens.md) |
+| Contract goldens | The eleven-tool MCP surface, `/live.json`, the metric text, the scenario pictures | [Contract and golden tests](gates/goldens.md) |
 | The retrieval benchmark | Ranking quality against a recorded baseline, query by query | [The retrieval benchmark](gates/retrieval-eval.md) |
 | Living-system scenarios | Sequences over time: agents, a human, a fake clock, and invariants after every step | [Scenario tests](scenarios/README.md) |
 | Generated-docs freshness | The scenario pages of this guide match the scenario files | [Documentation checks](gates/docs.md) |

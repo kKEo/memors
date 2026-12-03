@@ -52,14 +52,14 @@ func runMetrics(ctx context.Context, args []string, stdout, stderr io.Writer) er
 		enc.SetIndent("", "  ")
 		return enc.Encode(map[string]any{
 			"kb": map[string]any{"path": st.Path, "schema_version": st.SchemaVersion, "db_size_bytes": size, "sources": st.Sources, "documents_live": st.LiveDocuments, "revisions": st.Revisions, "chunks": st.Chunks, "facts": st.Facts,
-				"entities": st.Graph.Entities, "mentions": st.Graph.Mentions, "edges": st.Graph.Edges, "merge_review_open": st.Graph.OpenMergeReview, "pages": st.Pages.Pages, "pages_stale": st.Pages.StalePages, "work_items_open": st.Pages.OpenWorkItems,
+				"entities": st.Graph.Entities, "mentions": st.Graph.Mentions, "edges": st.Graph.Edges, "merge_review_open": st.Graph.OpenMergeReview, "pages": st.Pages.Pages, "pages_stale": st.Pages.StalePages, "work_items_open": st.Pages.OpenWorkItems, "questions_open": st.Pages.OpenQuestions,
 				"jobs_queued": st.JobsQueued, "jobs_failed": st.JobsFailed, "pending_embeddings": st.PendingEmbeddings, "last_write": st.LastWrite},
 			"since": from, "calls": calls, "searches": searches, "note": note,
 		})
 	}
 	fmt.Fprintf(stdout, "knowledge base  %s  (schema v%d, %.2f MB)\n", st.Path, st.SchemaVersion, float64(size)/1e6)
-	fmt.Fprintf(stdout, "  documents %d live / %d revisions   chunks %d   facts %d   entities %d   mentions %d   pages %d (%d stale)   work items %d open\n",
-		st.LiveDocuments, st.Revisions, st.Chunks, st.Facts, st.Graph.Entities, st.Graph.Mentions, st.Pages.Pages, st.Pages.StalePages, st.Pages.OpenWorkItems)
+	fmt.Fprintf(stdout, "  documents %d live / %d revisions   chunks %d   facts %d   entities %d   mentions %d   pages %d (%d stale)   work items %d open   questions %d open\n",
+		st.LiveDocuments, st.Revisions, st.Chunks, st.Facts, st.Graph.Entities, st.Graph.Mentions, st.Pages.Pages, st.Pages.StalePages, st.Pages.OpenWorkItems, st.Pages.OpenQuestions)
 	fmt.Fprintf(stdout, "  jobs %d queued / %d failed", st.JobsQueued, st.JobsFailed)
 	for m, n := range st.PendingEmbeddings {
 		fmt.Fprintf(stdout, "   pending vectors[%s] %d", m, n)

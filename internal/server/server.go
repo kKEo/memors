@@ -421,6 +421,34 @@ type PromoteOut struct {
 	Reason  string `json:"reason,omitempty"`
 }
 
+// --- inquire ---
+
+type inquireScope struct {
+	Library string   `json:"library,omitempty" jsonschema:"The library the question is about (owner/name), as in a search scope. An expert registered for that library is told first."`
+	Version string   `json:"version,omitempty" jsonschema:"The version the answer must hold for."`
+	Tags    []string `json:"tags,omitempty"`
+}
+
+type inquireArgs struct {
+	Question  string        `json:"question" jsonschema:"What you looked for and did not find, as one question. Example: 'How are invoice numbers assigned?'"`
+	Context   string        `json:"context,omitempty" jsonschema:"What you need it for, in a sentence. It tells whoever answers how much detail to add."`
+	Namespace string        `json:"namespace,omitempty" jsonschema:"Shelf the answer belongs on; it decides which experts are told. Default: default."`
+	Scope     *inquireScope `json:"scope,omitempty"`
+	About     []string      `json:"about,omitempty" jsonschema:"Names the question is about (identifiers, libraries, people)."`
+	Tried     []string      `json:"tried,omitempty" jsonschema:"The search queries that found nothing. They show the words you expected the answer to use."`
+	Reopen    bool          `json:"reopen,omitempty" jsonschema:"Ask again although the question was answered before, because that answer does not cover what you need."`
+}
+
+// InquireOut is the structured result of inquire.
+type InquireOut struct {
+	ItemID   string   `json:"item_id,omitempty" jsonschema:"The open question (a work item of kind question)"`
+	Created  bool     `json:"created" jsonschema:"False when the same question was already open, or was answered before"`
+	Asks     int      `json:"asks" jsonschema:"How many times this question has been asked while open"`
+	Answered []string `json:"answered,omitempty" jsonschema:"Set when the question was answered before: the memo:// addresses that hold the answer. Read them; nothing new was opened"`
+	Experts  []string `json:"experts" jsonschema:"Clients registered as experts for this question; empty when nobody is"`
+	Hint     string   `json:"hint"`
+}
+
 // --- status ---
 
 type statusArgs struct{}
@@ -439,14 +467,15 @@ type StatusOut struct {
 	JobsFailed        int                `json:"jobs_failed"`
 	Degraded          bool               `json:"degraded" jsonschema:"True when search is keyword-only because no vectors are stored or the model is unavailable"`
 	Graph             kb.GraphStats      `json:"graph" jsonschema:"Entities, mention links, typed edges and open merge candidates (the graph index)"`
-	Pages             kb.PageStats       `json:"pages" jsonschema:"Curated pages, stale pages and open compaction work items"`
+	Pages             kb.PageStats       `json:"pages" jsonschema:"Curated pages, stale pages, open compaction work items and open questions (things somebody asked for that are not in the knowledge base yet)"`
+	QuestionsForYou   int                `json:"questions_for_you" jsonschema:"Open questions you are a registered expert for; fetch them with compact(kinds: [question])"`
 }
 
 // --- compact / submit ---
 
 type compactArgs struct {
 	Namespace string   `json:"namespace,omitempty" jsonschema:"Scan this namespace (default: every namespace)."`
-	Kinds     []string `json:"kinds,omitempty" jsonschema:"Which work to propose: page, stale, conflict, merge, duplicate, and for the book outline, topic (a chapter page), overview. Default: all."`
+	Kinds     []string `json:"kinds,omitempty" jsonschema:"Which work to propose: page, stale, conflict, merge, duplicate, and for the book outline, topic (a chapter page), overview. question lists what others asked for and did not find. Default: all of the compaction kinds, plus the questions you are a registered expert for."`
 	Limit     int      `json:"limit,omitempty" jsonschema:"At most this many items (default 10, max 50)."`
 	Lint      bool     `json:"lint,omitempty" jsonschema:"Also return the lint findings (contradictions, orphans, missing or stale pages, expired facts, holes in the book's outline)."`
 }
@@ -456,9 +485,9 @@ type compactArgs struct {
 type WorkItemOut struct {
 	ID        string    `json:"id"`
 	Namespace string    `json:"namespace"`
-	Kind      string    `json:"kind" jsonschema:"page | stale | conflict | merge | duplicate | outline | topic | overview"`
+	Kind      string    `json:"kind" jsonschema:"page | stale | conflict | merge | duplicate | outline | topic | overview | question"`
 	Subject   string    `json:"subject"`
-	Payload   any       `json:"payload" jsonschema:"Everything needed to do the work: for page/stale items the entity, its passages, the facts to cover (must_cover) and the previous page; for conflict items the two facts and the rule; for merge items the two names; for outline items the current chapters and the candidates to place; for topic items the chapter, its members with their pages or passages, the examples to quote and the member names to mention (must_cover); for overview items the chapters with their pages. Book payloads carry a guide line, and a more list of addresses left out for size"`
+	Payload   any       `json:"payload" jsonschema:"Everything needed to do the work: for page/stale items the entity, its passages, the facts to cover (must_cover) and the previous page; for conflict items the two facts and the rule; for merge items the two names; for outline items the current chapters and the candidates to place; for topic items the chapter, its members with their pages or passages, the examples to quote and the member names to mention (must_cover); for overview items the chapters with their pages. Book payloads carry a guide line, and a more list of addresses left out for size. For question items: the question, what it is needed for, the searches that found nothing, who asked and how often, the registered experts with the sources they can reach, and for_you when you are one of them"`
 	State     string    `json:"state"`
 	CreatedAt time.Time `json:"created_at"`
 }
@@ -485,8 +514,9 @@ type submitArgs struct {
 	Keep    string                     `json:"keep,omitempty" jsonschema:"conflict items: the memo://fact address to keep; the other is invalidated (kept as history)."`
 	Accept  *bool                      `json:"accept,omitempty" jsonschema:"merge items: true merges the names, false keeps them apart."`
 	Reason  string                     `json:"reason,omitempty" jsonschema:"Why, in one sentence; stored in the audit log."`
-	Skip    bool                       `json:"skip,omitempty" jsonschema:"Close the item without doing anything."`
-	DryRun  bool                       `json:"dry_run,omitempty" jsonschema:"Show the diff and the checks (omissions, unsupported sentences, misquoted examples) without writing."`
+	Answer  []string                   `json:"answer,omitempty" jsonschema:"question items: the memo:// addresses (doc, chunk, source, page or fact) that now hold the answer. Add the knowledge first with ingest or remember."`
+	Skip    bool                       `json:"skip,omitempty" jsonschema:"Close the item without doing anything. For a question: dismiss it (say why in reason); leave it open instead if you only lack the sources."`
+	DryRun  bool                       `json:"dry_run,omitempty" jsonschema:"Show the diff and the checks (omissions, unsupported sentences, misquoted examples, answers that do not resolve) without writing."`
 }
 
 // SubmitOut is the report for one submission.
@@ -571,16 +601,24 @@ func (s *Server) registerTools() {
 	}, observeTool(s, s.handleExplore))
 
 	addTool(s, &mcp.Tool{
+		Name:  "inquire",
+		Title: "Record a question the knowledge base cannot answer",
+		Description: "Note that something is missing: you searched, found nothing, and it is worth knowing. The question waits in the work queue until a client that can reach the sources adds the answer; clients a human registered as experts for the namespace are told at their next session. Asking what is already open adds your ask to it; asking what was answered before returns that answer. Search first, and do not use it for what you can look up and ingest yourself. " +
+			"Example: inquire(question: \"How are invoice numbers assigned?\", context: \"writing the export job\", namespace: \"billing\", tried: [\"invoice number format\"]).",
+		Annotations: &mcp.ToolAnnotations{IdempotentHint: false, DestructiveHint: boolPtr(false), OpenWorldHint: closed},
+	}, observeTool(s, s.handleInquire))
+
+	addTool(s, &mcp.Tool{
 		Name:        "compact",
 		Title:       "Propose compaction work",
-		Description: "Scan the knowledge base for tidying work you can do: entities with several passages and no page (write one), stale pages (rebuild), two live facts that disagree (pick one), near-duplicate names (merge or keep apart), near-duplicate passages. It also proposes the book people read: an outline that groups the pages into chapters, then a page per chapter (topic), then the overview; each appears once what it is built from is written. Each item carries the material you need. The server never writes a page itself. Example: compact(namespace: \"platform\", kinds: [\"page\", \"conflict\"], lint: true).",
+		Description: "Scan the knowledge base for tidying work you can do: entities with several passages and no page (write one), stale pages (rebuild), two live facts that disagree (pick one), near-duplicate names (merge or keep apart), near-duplicate passages. It also proposes the book people read: an outline that groups the pages into chapters, then a page per chapter (topic), then the overview; each appears once what it is built from is written. Each item carries the material you need. The server never writes a page itself. The same queue holds questions others recorded with inquire: those you are a registered expert for are listed first, and kinds: [\"question\"] lists them all. Example: compact(namespace: \"platform\", kinds: [\"page\", \"conflict\"], lint: true).",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: false, IdempotentHint: true, OpenWorldHint: closed},
 	}, observeTool(s, s.handleCompact))
 
 	addTool(s, &mcp.Tool{
 		Name:        "submit",
 		Title:       "Submit the result of a work item",
-		Description: "Hand back a page you wrote, an outline, a conflict decision or a merge decision. Pages are stored as derived (is_inference) with the passages they cite; the checks report facts or members the page left out, sentences nothing backs, and quoted examples that are not word for word from a source. dry_run shows the diff first. Example: submit(item_id: \"01a1…\", content: \"# Ledger Store\\n\\nAppend-only … (memo://chunk/812)\", dry_run: true).",
+		Description: "Hand back a page you wrote, an outline, a conflict decision, a merge decision, or the answer to a question (answer: the memo:// addresses that now hold it, after you ingested or remembered it). Pages are stored as derived (is_inference) with the passages they cite; the checks report facts or members the page left out, sentences nothing backs, and quoted examples that are not word for word from a source. dry_run shows the diff first. Example: submit(item_id: \"01a1…\", content: \"# Ledger Store\\n\\nAppend-only … (memo://chunk/812)\", dry_run: true).",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: false, IdempotentHint: false, OpenWorldHint: closed},
 	}, observeTool(s, s.handleSubmit))
 
@@ -691,7 +729,26 @@ func (s *Server) handleSearch(ctx context.Context, _ *mcp.CallToolRequest, args 
 	if out.Results == nil {
 		out.Results = []retrieve.Result{}
 	}
-	return textResult(renderSearch(resp)), out, nil
+	text := renderSearch(resp)
+	if isMiss(resp) {
+		if out.Hint != "" {
+			out.Hint += "; "
+		}
+		out.Hint += inquireHint
+		text += " If it is worth knowing, " + inquireHint + "."
+	}
+	return textResult(text), out, nil
+}
+
+// inquireHint is added to a search that found nothing because nothing is
+// there (not because the caller excluded everything or search could not run).
+const inquireHint = "record what is missing with inquire(question: …) so a client that can reach the sources adds it"
+
+func isMiss(resp *retrieve.Response) bool {
+	if len(resp.Results) > 0 {
+		return false
+	}
+	return !strings.Contains(resp.Reason, "exclude_ids") && !strings.Contains(resp.Reason, "could run")
 }
 
 // renderSearch is the text mirror of a search response.
@@ -996,9 +1053,9 @@ func (s *Server) handleCompact(ctx context.Context, req *mcp.CallToolRequest, ar
 	}
 	for _, k := range args.Kinds {
 		switch k {
-		case compact.KindPage, compact.KindStale, compact.KindConflict, compact.KindMerge, compact.KindDuplicate, compact.KindOutline, compact.KindTopic, compact.KindOverview:
+		case compact.KindPage, compact.KindStale, compact.KindConflict, compact.KindMerge, compact.KindDuplicate, compact.KindOutline, compact.KindTopic, compact.KindOverview, compact.KindQuestion:
 		default:
-			return nil, CompactOut{}, fmt.Errorf("kinds must be among page, stale, conflict, merge, duplicate, outline, topic, overview; got %q", k)
+			return nil, CompactOut{}, fmt.Errorf("kinds must be among page, stale, conflict, merge, duplicate, outline, topic, overview, question; got %q", k)
 		}
 	}
 	namespaces := []string{args.Namespace}
@@ -1028,6 +1085,11 @@ func (s *Server) handleCompact(ctx context.Context, req *mcp.CallToolRequest, ar
 			out.Findings = append(out.Findings, f...)
 		}
 	}
+	// Questions are other clients' requests, not tidying work: without kinds
+	// a caller sees only those it is a registered expert for, and those come
+	// first. Asking for the kind lists them all.
+	caller := clientName(req, s.actor)
+	var mine, rest []kb.WorkItem
 	for _, ns := range namespaces {
 		items, err := s.store.ListWorkItems(ctx, ns, "", "open", 0)
 		if err != nil {
@@ -1037,20 +1099,40 @@ func (s *Server) handleCompact(ctx context.Context, req *mcp.CallToolRequest, ar
 			if len(args.Kinds) > 0 && !containsStr(args.Kinds, w.Kind) {
 				continue
 			}
-			out.Open++
-			// Chapter and overview payloads are large: a few per call.
-			book := w.Kind == compact.KindTopic || w.Kind == compact.KindOverview
-			if len(out.Items) < limit && (!book || bookItems < compact.BookItemsPerCall) {
-				out.Items = append(out.Items, toWorkItemOut(w))
-				if book {
-					bookItems++
-				}
+			forCaller, err := compact.RouteQuestion(ctx, s.store, &w, caller)
+			if err != nil {
+				return nil, CompactOut{}, err
+			}
+			switch {
+			case forCaller:
+				mine = append(mine, w)
+			case w.Kind == compact.KindQuestion && len(args.Kinds) == 0:
+			default:
+				rest = append(rest, w)
+			}
+		}
+	}
+	questions := 0
+	for _, w := range append(mine, rest...) {
+		if w.Kind == compact.KindQuestion {
+			questions++
+		}
+		out.Open++
+		// Chapter and overview payloads are large: a few per call.
+		book := w.Kind == compact.KindTopic || w.Kind == compact.KindOverview
+		if len(out.Items) < limit && (!book || bookItems < compact.BookItemsPerCall) {
+			out.Items = append(out.Items, toWorkItemOut(w))
+			if book {
+				bookItems++
 			}
 		}
 	}
 	out.Hint = "do an item, then submit(item_id, …); dry_run first to see the diff and the checks. For the book the order is: entity pages, the outline, chapter pages (topic), the overview; compact again after each step"
 	if waiting > 0 {
 		out.Hint += fmt.Sprintf(". %d chapter(s) wait for a member's entity page to be written or rebuilt first", waiting)
+	}
+	if questions > 0 {
+		out.Hint += ". For a question item: add what answers it from a source you can reach (ingest, remember), then submit(item_id, answer: [memo:// addresses]); leave it open if you cannot reach a source"
 	}
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "%d open work item(s)", out.Open)
@@ -1116,7 +1198,7 @@ func (s *Server) handleSubmit(ctx context.Context, req *mcp.CallToolRequest, arg
 	if args.ItemID == "" {
 		return nil, SubmitOut{}, fmt.Errorf("item_id is required")
 	}
-	rep, err := compact.Submit(ctx, s.store, args.ItemID, compact.Result{Title: args.Title, Content: args.Content, Outline: args.Outline, Keep: args.Keep, Accept: args.Accept, Reason: args.Reason, Skip: args.Skip}, args.DryRun, clientName(req, s.actor), kb.ChannelTool)
+	rep, err := compact.Submit(ctx, s.store, args.ItemID, compact.Result{Title: args.Title, Content: args.Content, Outline: args.Outline, Keep: args.Keep, Accept: args.Accept, Reason: args.Reason, Answer: args.Answer, Skip: args.Skip}, args.DryRun, clientName(req, s.actor), kb.ChannelTool)
 	if err != nil {
 		return nil, SubmitOut{}, err
 	}
@@ -1129,6 +1211,9 @@ func (s *Server) handleSubmit(ctx context.Context, req *mcp.CallToolRequest, arg
 	}
 	if rep.PageURI != "" {
 		fmt.Fprintf(&sb, "Page: %s (derived, is_inference=1). ", rep.PageURI)
+	}
+	if len(rep.Answers) > 0 {
+		fmt.Fprintf(&sb, "Answer: %s. ", strings.Join(rep.Answers, ", "))
 	}
 	if rep.Note != "" {
 		sb.WriteString(rep.Note + ". ")
@@ -1148,7 +1233,44 @@ func (s *Server) handleSubmit(ctx context.Context, req *mcp.CallToolRequest, arg
 	return textResult(sb.String()), *rep, nil
 }
 
-func (s *Server) handleStatus(ctx context.Context, _ *mcp.CallToolRequest, _ statusArgs) (*mcp.CallToolResult, StatusOut, error) {
+func (s *Server) handleInquire(ctx context.Context, req *mcp.CallToolRequest, args inquireArgs) (*mcp.CallToolResult, InquireOut, error) {
+	in := compact.InquireInput{Namespace: args.Namespace, Question: args.Question, Context: args.Context, About: args.About, Tried: args.Tried,
+		Reopen: args.Reopen, Actor: clientName(req, s.actor), Channel: kb.ChannelTool}
+	if args.Scope != nil {
+		in.Scope = &compact.QuestionScope{Library: args.Scope.Library, Version: args.Scope.Version, Tags: args.Scope.Tags}
+	}
+	res, err := compact.Inquire(ctx, s.store, in)
+	if err != nil {
+		return nil, InquireOut{}, err
+	}
+	out := InquireOut{Created: res.Created, Asks: res.Asks, Answered: res.Answered, Experts: []string{}}
+	for _, e := range res.Experts {
+		out.Experts = append(out.Experts, e.Actor)
+	}
+	var sb strings.Builder
+	if len(res.Answered) > 0 {
+		out.Hint = "read the answer; if it does not cover what you need, ask again with reopen: true and say what is missing in context"
+		fmt.Fprintf(&sb, "This question was answered before: %s. Nothing new was recorded; %s.", strings.Join(res.Answered, ", "), out.Hint)
+		return textResult(sb.String()), out, nil
+	}
+	out.ItemID = res.Item.ID
+	if res.Created {
+		fmt.Fprintf(&sb, "Recorded question %s.", out.ItemID)
+	} else {
+		fmt.Fprintf(&sb, "This question was already open (%s); it has now been asked %d time(s).", out.ItemID, res.Asks)
+	}
+	if len(out.Experts) > 0 {
+		fmt.Fprintf(&sb, " Registered expert(s): %s; they see it at their next session.", strings.Join(out.Experts, ", "))
+		out.Hint = "carry on without it and tell the human it is missing; search again in a later session"
+	} else {
+		sb.WriteString(" Nobody is registered as an expert for this namespace.")
+		out.Hint = "nobody is registered to answer: tell the human the knowledge base lacks this; they can add it, or register an expert with `memors-mcp expert add`"
+	}
+	fmt.Fprintf(&sb, " Hint: %s.", out.Hint)
+	return textResult(sb.String()), out, nil
+}
+
+func (s *Server) handleStatus(ctx context.Context, req *mcp.CallToolRequest, _ statusArgs) (*mcp.CallToolResult, StatusOut, error) {
 	st, err := s.store.Status(ctx)
 	if err != nil {
 		return nil, StatusOut{}, err
@@ -1176,6 +1298,18 @@ func (s *Server) handleStatus(ctx context.Context, _ *mcp.CallToolRequest, _ sta
 			fmt.Fprintf(&sb, " — %s", ns.Description)
 		}
 		sb.WriteString("\n")
+	}
+	if st.Pages.OpenQuestions > 0 {
+		_, forCaller, err := compact.Questions(ctx, s.store, "", "open", clientName(req, s.actor))
+		if err != nil {
+			return nil, StatusOut{}, err
+		}
+		out.QuestionsForYou = forCaller
+		fmt.Fprintf(&sb, "%d open question(s): things somebody asked for that are not here yet", st.Pages.OpenQuestions)
+		if forCaller > 0 {
+			fmt.Fprintf(&sb, "; %d for you as a registered expert", forCaller)
+		}
+		sb.WriteString(". List them with compact(kinds: [\"question\"]).\n")
 	}
 	if !st.LastWrite.IsZero() {
 		fmt.Fprintf(&sb, "Last write: %s\n", st.LastWrite.Format(time.RFC3339))

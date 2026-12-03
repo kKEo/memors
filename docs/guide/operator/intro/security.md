@@ -11,7 +11,7 @@ security properties come from being local, small and explicit.
 | MCP server, `serve --http` | Loopback by default; non-loopback needs `--allow-remote`, TLS and `--public-url` | Bearer token (constant-time compare) on `/mcp`, UI and `/metrics`, on by default whenever exposed; optional mTLS. Browser sessions: one-time login link (printed at startup, or minted by `POST /login-link` for a caller holding the token; a cookie cannot mint one) or token form, HMAC-derived HttpOnly SameSite=Strict cookie. MCP session ids are never shown, only a hashed handle (`/live`, `/live.json`). Cross-origin requests refused; Host allowlist; SDK DNS-rebinding check. Plain HTTP and unauthenticated exposure are refused |
 | Web UI | Loopback (`127.0.0.1:0` by default) | GET only, Host header allowlist against DNS rebinding, CSP, no mutating routes. A non-loopback bind needs `--allow-remote` |
 | Metrics endpoint | Off by default; loopback only, with no override | `GET /metrics` only, Host check, 404 for any other path |
-| Ollama executor | Off by default; loopback unless `--allow-remote` | CLI only; no MCP code path reaches it |
+| Compaction executors (`--executor ollama`, `openai`) | Off by default; loopback unless `--allow-remote` | CLI only; no MCP code path reaches them. The `openai` executor sends its API key to another machine over https only |
 
 ## Outbound traffic
 
@@ -20,6 +20,9 @@ security properties come from being local, small and explicit.
 - **MemoRS Tray**, the optional macOS app, contacts GitHub (`api.github.com` and the release
   download hosts) only while its setup assistant shows the Install step, and installs only a
   download whose SHA-256 matches the release's `checksums.txt`.
+- **A compaction executor**, only when you run `memors-mcp compact --executor ollama` or
+  `--executor openai`: the passages and facts of the items it writes go to the configured
+  endpoint, which is on this machine unless you pass `--allow-remote`.
 - Nothing else. The server never fetches URLs. Agents fetch content and pass the text to
   `ingest`. There is no telemetry: metrics are pull-only on loopback, logs go to stderr, and
   the call log is a table in your own file.

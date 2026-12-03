@@ -4,7 +4,7 @@
 <div class="card"><div class="big">{{.Status.LiveDocuments}}</div>live documents · {{.Status.Revisions}} revisions</div>
 <div class="card"><div class="big">{{.Status.Chunks}}</div>passages · {{.Status.Facts}} facts</div>
 <div class="card"><div class="big">{{.Status.Graph.Entities}}</div>entities · {{.Status.Graph.Mentions}} mentions</div>
-<div class="card"><div class="big">{{.Status.Pages.Pages}}</div>pages{{if .Status.Pages.StalePages}} · <span class="warn">{{.Status.Pages.StalePages}} stale</span>{{end}} · {{.Status.Pages.OpenWorkItems}} open work items</div>
+<div class="card"><div class="big">{{.Status.Pages.Pages}}</div>pages{{if .Status.Pages.StalePages}} · <span class="warn">{{.Status.Pages.StalePages}} stale</span>{{end}} · {{.Status.Pages.OpenWorkItems}} open work items{{if .Status.Pages.OpenQuestions}} · {{.Status.Pages.OpenQuestions}} open questions{{end}}</div>
 </div>
 <h2>Namespaces</h2><table><tr><th>name</th><th>description</th><th class="num">documents</th><th class="num">passages</th><th></th></tr>
 {{range .Status.Namespaces}}<tr><td>{{.Name}}</td><td class="muted">{{.Description}}</td><td class="num">{{.Documents}}</td><td class="num">{{.Chunks}}</td><td><a href="/search?ns={{.Name}}">search</a> · <a href="/facts?ns={{.Name}}">facts</a></td></tr>{{end}}</table>

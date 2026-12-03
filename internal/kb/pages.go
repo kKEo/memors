@@ -392,6 +392,9 @@ type PageStats struct {
 	Pages         int `json:"pages"`
 	StalePages    int `json:"stale_pages"`
 	OpenWorkItems int `json:"open_work_items"`
+	// OpenQuestions counts the open questions (things somebody looked for
+	// and did not find); they are not part of OpenWorkItems.
+	OpenQuestions int `json:"open_questions"`
 }
 
 // InvalidateFact ends a fact's validity because a conflict was resolved
@@ -439,7 +442,7 @@ func (s *Store) InvalidateFact(ctx context.Context, loserID, winnerID, reason, a
 type WorkItem struct {
 	ID        string          `json:"id"`
 	Namespace string          `json:"namespace"`
-	Kind      string          `json:"kind"` // page | stale | conflict | merge | duplicate
+	Kind      string          `json:"kind"` // page | stale | conflict | merge | duplicate | outline | topic | overview | question
 	Subject   string          `json:"subject"`
 	Payload   json.RawMessage `json:"payload"`
 	State     string          `json:"state"`

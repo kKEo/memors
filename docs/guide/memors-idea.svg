@@ -65,7 +65,7 @@
 <path class="ig" d="M49,34 h14 M49,39 h9"/>
 <text class="serif" x="84" y="45">AI assistant</text>
 <text class="lg t2" x="218" y="44">any MCP client, such as Claude Code or Claude Desktop</text>
-<text class="lg t2" x="1036" y="44" text-anchor="end">ten tools over one knowledge base</text>
+<text class="lg t2" x="1036" y="44" text-anchor="end">eleven tools over one knowledge base</text>
 
 <!-- tool calls between the assistant and the server -->
 <path class="ln" d="M64,66 V128" marker-end="url(#memors-idea-an)"/>

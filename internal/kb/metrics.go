@@ -88,6 +88,7 @@ func (s *Store) MetricsCollector(ttl time.Duration) obs.Collector {
 		g("memors_kb_pages", "Curated pages.", float64(st.Pages.Pages))
 		g("memors_kb_pages_stale", "Stale pages.", float64(st.Pages.StalePages))
 		g("memors_kb_work_items_open", "Open compaction work items.", float64(st.Pages.OpenWorkItems))
+		g("memors_kb_questions_open", "Open questions: things asked for that the knowledge base does not hold yet.", float64(st.Pages.OpenQuestions))
 		g("memors_kb_jobs_queued", "Jobs queued or running.", float64(st.JobsQueued))
 		g("memors_kb_jobs_failed", "Jobs failed.", float64(st.JobsFailed))
 		g("memors_kb_schema_version", "Schema version of the file.", float64(st.SchemaVersion))

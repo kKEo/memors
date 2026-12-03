@@ -31,6 +31,7 @@
   - [Trust administration](lifecycle/trust.md)
   - [The graph index](lifecycle/graph.md)
   - [Compaction and pages](lifecycle/compaction.md)
+  - [Open questions and experts](lifecycle/questions.md)
   - [Forget and redact](lifecycle/forget.md)
 - [Part VI: Monitoring and observability](monitoring/README.md)
   - [Signals overview](monitoring/overview.md)

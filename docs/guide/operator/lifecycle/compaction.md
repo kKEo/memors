@@ -18,6 +18,10 @@ person, completes. The server checks the result before storing it.
 Each item's payload carries everything needed to do it: the passages, the facts and the previous
 page. No second call is needed.
 
+The queue also holds items of kind `question`. A scan does not create them: an agent records one
+with `inquire` when the knowledge base lacks something. See
+[Open questions and experts](questions.md).
+
 ## Submitting
 
 ```bash
@@ -62,6 +66,30 @@ MEMORS_OLLAMA_MODEL=qwen2.5:7b-instruct memors-mcp compact --kinds page --execut
   unless `--allow-remote` is passed.
 - Use a non-thinking instruction model. Every page still goes through the same checks.
 - No MCP code path can reach the executor.
+
+## The optional OpenAI-compatible executor
+
+`--executor openai` does the same work through any server that speaks the OpenAI chat
+completions API: LM Studio, llama.cpp's server, vLLM, Ollama's `/v1`, a gateway such as
+LiteLLM, or a hosted service.
+
+```bash
+export MEMORS_OPENAI_URL=http://127.0.0.1:1234/v1     # the part before /chat/completions
+export MEMORS_OPENAI_MODEL=qwen2.5-7b-instruct
+memors-mcp compact --kinds page --executor openai          # dry run
+memors-mcp compact --kinds page --executor openai --apply  # submit
+```
+
+- `MEMORS_OPENAI_URL` and `MEMORS_OPENAI_MODEL` are required; there is no default endpoint.
+- The URL must be loopback unless `--allow-remote` is passed. With `--allow-remote` the
+  passages and facts of every item leave the machine: this is the only way memors-mcp sends
+  knowledge-base content to another host, and it happens only when you ask for it.
+- `MEMORS_OPENAI_API_KEY`, when set, is sent as a bearer token. A key is sent to another
+  machine over `https://` only.
+- The request asks for structured output (`response_format` with a JSON schema) at
+  temperature 0. A server that ignores the schema still works when the model answers with the
+  JSON object the prompt asks for; a code fence or a thinking block around it is tolerated.
+- Every page still goes through the same checks, and no MCP code path can reach the executor.
 
 ## Observing it
 

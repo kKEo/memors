@@ -275,8 +275,8 @@ subject whose content words are mostly absent from the page) and the corruption 
 sentences that share fewer than half their content words with any source). `lint` reports
 contradictions, orphan entities, missing pages, stale pages and expired facts with addresses.
 Raw rows are never touched; `docs/eval/v1.2.0.md` holds the checksum proof. An optional local
-model (`memors-mcp compact --executor ollama`) can write page items from the terminal; no other
-code path knows it exists.
+model (`memors-mcp compact --executor ollama`, or `--executor openai` for any server that speaks
+the OpenAI API) can write page items from the terminal; no other code path knows it exists.
 
 ## 11c. Observability (1.4)
 
@@ -302,7 +302,7 @@ map onto OpenTelemetry names by replacing `_` with `.`. Labels are bounded enums
 | `memors_store_writes_total` | op, channel | every audited write |
 | `memors_store_ingests_total`, `memors_store_ingest_duration_seconds`, `memors_store_chunks_written_total`, `memors_store_document_bytes`, `memors_store_vectors_stored_total`, `memors_store_embed_batches_total`, `memors_store_jobs_total`, `memors_store_mentions_linked_total`, `memors_store_pages_marked_stale_total`, `memors_store_work_items_total` | outcome; model; kind, event | the write path |
 | `memors_embed_duration_seconds`, `memors_embed_texts_total`, `memors_embed_errors_total`, `memors_embed_batch_size`, `memors_embed_model_downloads_total`, `memors_embed_model_load_seconds`, `memors_embed_model_loaded` | model, role (query, doc); outcome; backend | the embedder |
-| `memors_kb_*` gauges (`documents_live`, `chunks`, `facts`, `entities`, `pages`, `pages_stale`, `work_items_open`, `jobs_queued`, `pending_embeddings{model}`, `db_size_bytes`, `namespace_documents{namespace}`, …) | — | table counts, read at scrape time and cached for 5 s |
+| `memors_kb_*` gauges (`documents_live`, `chunks`, `facts`, `entities`, `pages`, `pages_stale`, `work_items_open`, `questions_open`, `jobs_queued`, `pending_embeddings{model}`, `db_size_bytes`, `namespace_documents{namespace}`, …) | — | table counts, read at scrape time and cached for 5 s |
 | `memors_ui_requests_total`, `memors_ui_request_duration_seconds` | route, status | the web UI |
 | `go_*`, `process_start_time_seconds`, `memors_build_info{version, go_version, mcp_protocol, goos, goarch}` | — | runtime and build |
 

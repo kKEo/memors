@@ -22,6 +22,8 @@ type Result struct {
 	Reason string `json:"reason,omitempty"`
 	// outline: the whole outline, chapters in reading order.
 	Outline []OutlineChapterIn `json:"outline,omitempty"`
+	// question: the memo:// addresses that now hold the answer.
+	Answer []string `json:"answer,omitempty"`
 	// Skip records that the agent looked and chose to do nothing.
 	Skip bool `json:"skip,omitempty"`
 }
@@ -34,7 +36,9 @@ type Report struct {
 	Applied bool   `json:"applied"`
 	DryRun  bool   `json:"dry_run"`
 	PageURI string `json:"page_uri,omitempty"`
-	Diff    string `json:"diff,omitempty"`
+	// Answers: the addresses recorded as the answer to a question item.
+	Answers []string `json:"answers,omitempty"`
+	Diff    string   `json:"diff,omitempty"`
 	// Omitted: must_cover statements not reflected in an entity page; members
 	// a chapter does not name; chapters the overview does not name; pages an
 	// outline leaves in no chapter.
@@ -182,6 +186,10 @@ func Submit(ctx context.Context, store *kb.Store, itemID string, res Result, dry
 		}
 	case KindOverview:
 		if err := submitOverview(ctx, store, w, res, rep, dryRun, actor, channel); err != nil {
+			return nil, err
+		}
+	case KindQuestion:
+		if err := submitQuestion(ctx, store, w, res, rep, dryRun, actor, channel); err != nil {
 			return nil, err
 		}
 	case KindDuplicate:

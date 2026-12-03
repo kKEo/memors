@@ -233,7 +233,7 @@ func TestMigrateV5ToV6(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, q := range []string{`DROP TABLE page_deps`, `DROP TABLE outline_members`, `DROP TABLE outline_chapters`, `PRAGMA user_version = 5`} {
+	for _, q := range []string{`DROP TABLE experts`, `DROP TABLE page_deps`, `DROP TABLE outline_members`, `DROP TABLE outline_chapters`, `PRAGMA user_version = 5`} {
 		if _, err := db.Exec(q); err != nil {
 			t.Fatal(err)
 		}
@@ -241,7 +241,7 @@ func TestMigrateV5ToV6(t *testing.T) {
 	if err := Migrate(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	if v, err := SchemaVersion(ctx, db); err != nil || v != 6 {
+	if v, err := SchemaVersion(ctx, db); err != nil || v != 7 {
 		t.Fatalf("version = %d (%v)", v, err)
 	}
 	if o, err := s.ReadOutline(ctx, "widgets"); err != nil || len(o.Chapters) != 0 {

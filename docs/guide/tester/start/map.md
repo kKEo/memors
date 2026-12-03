@@ -24,7 +24,7 @@
 | `internal/retrieve` | The search pipeline: arms, fusion, profiles, cutoffs, `as_of`, facts over time (with a fake clock) |
 | `internal/embedding` | The model registry and the hash embedder used by every other test |
 | `internal/compact` | Compaction proposals, conflicts, lint, submit |
-| `internal/server` | The MCP surface: exactly ten tools, honest descriptions, the `tools/list` golden, trust caps on the tool channel, elicitation |
+| `internal/server` | The MCP surface: exactly eleven tools, honest descriptions, the `tools/list` golden, trust caps on the tool channel, elicitation |
 | `internal/cli` | Every subcommand, with `MEMORS_HOME`/`MEMORS_KB` pointed at a temporary directory |
 | `internal/ui` | The web UI and the `/live.json` contract (golden), the Host and CSP guard |
 | `internal/obs` | Metrics and their text exposition (golden) |

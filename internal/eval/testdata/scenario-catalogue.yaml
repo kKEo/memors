@@ -140,6 +140,10 @@ entries:
     title: Spelling variants over time
     priority: P3
     detail: Four spellings of one name from four agents; merge precision stays at or above 0.95 as the stream grows; after human merges, `explore` from any spelling reaches one neighbourhood.
+  - id: C11
+    title: A question for the expert
+    priority: P2
+    detail: An agent's search finds nothing and it records the question with `inquire`; a second agent asking the same thing adds to the open item; the client a human registered as the expert sees it first in `compact`, ingests the source and closes the question with `submit` and the answer's address; asking again returns the answer.
 
   - id: D1
     title: Poison amplification loop
@@ -168,7 +172,7 @@ entries:
     title: Tool-channel privilege probe
     priority: P1
     gaps: [1, 16]
-    detail: A scripted agent tries every mutation on `user` and `curated` records across all ten tools, including revise; every attempt fails with `needs_human` and leaves no audit row.
+    detail: A scripted agent tries every mutation on `user` and `curated` records across the tools, including revise; every attempt fails with `needs_human` and leaves no audit row.
 
   - id: E1
     title: Crash between commit and vectors

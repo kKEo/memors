@@ -294,7 +294,7 @@ text itself.
 | `page_sources` | `page_id`, `chunk_id` | The chunks the page was built from: the item's passages plus every `memo://chunk/<n>` the page cites. When one of those chunks' documents gets a new revision or is forgotten, the page becomes `stale` with the reason. |
 | `page_vecs` | `page_id`, `model_id`, `embedding` | One vector per model for `granularity=page` search. Best effort: a failed embedding never fails the write. |
 | `pages_fts` | `title`, `content` (porter) | Keyword index for page search, kept by triggers. |
-| `work_items` | `id`, `namespace`, `kind` (`page`, `stale`, `conflict`, `merge`, `duplicate`, and for the book `outline`, `topic`, `overview`), `subject`, `payload_json`, `state` (`open`, `done`, `skipped`), `created_at`, `decided_at`, `result_json`, `actor` | The compaction queue. One open item per kind and subject (unique index); `compact` refreshes the payload rather than duplicating. The payload holds everything the agent needs: passages with addresses, facts to cover, the previous page, or the two facts and the rule; for the book, the candidates to place, or a chapter's member pages, passages and examples. The result records what was decided and by whom. |
+| `work_items` | `id`, `namespace`, `kind` (`page`, `stale`, `conflict`, `merge`, `duplicate`, for the book `outline`, `topic`, `overview`, and `question`), `subject`, `payload_json`, `state` (`open`, `done`, `skipped`), `created_at`, `decided_at`, `result_json`, `actor` | The compaction queue. One open item per kind and subject (unique index); `compact` refreshes the payload rather than duplicating. The payload holds everything the agent needs: passages with addresses, facts to cover, the previous page, or the two facts and the rule; for the book, the candidates to place, or a chapter's member pages, passages and examples. The result records what was decided and by whom. A `question` item is the exception to "found by a scan": a caller opens it with `inquire` (subject `<namespace>\|<normalised question>`, payload: the question, its context and scope, the searches that found nothing, who asked and how often), a repeat is merged into the open item, and the result holds the addresses that answer it. |
 
 Rules the layer enforces: an entity page must cite at least one existing chunk, and a chapter
 or overview page must cite a chunk or be built from other pages; `is_inference` is
@@ -340,6 +340,16 @@ pages it was written from have been rewritten, added or retired since (or all of
 was written from fewer than two). `compact` offers work in the same order: no chapter item
 while a member's entity page is missing or stale, and no overview item while a chapter needs a
 page.
+
+### 5.11 Experts (migration 7)
+
+An expert is a client that a person registered as able to reach the sources for a namespace.
+The table routes open questions (work items of kind `question`) to that client. It holds no
+permission and gives no trust: a client's name is self-declared.
+
+| Table | Columns | In plain words |
+|---|---|---|
+| `experts` | `id` (UUIDv7), `namespace`, `library` (empty = the whole namespace), `actor`, `sources`, `created_at`, `created_by` | One registration, unique on `(namespace, library, actor)`. `actor` is the client name a session reports; `sources` is free text shown with each question. A question goes to the experts of its namespace, and when its scope names a library, to those registered for that library or for the whole namespace. Written only by `memors-mcp expert`; each change writes an `expert_add` or `expert_remove` audit row. |
 
 ## 6. What is indexed where (P1 and P2)
 
@@ -394,6 +404,7 @@ by default (recall first); it labels every result and offers `scope.min_trust`.
 | 4 | `call_log` | P10 |
 | 5 | `ingest_runs`, `ingest_run_items` | — |
 | 6 | `outline_chapters`, `outline_members`, `page_deps` | — |
+| 7 | `experts` | — |
 
 Migrations run inside `BEGIN IMMEDIATE`, read `user_version` inside the transaction, and refuse
 negative or future versions.

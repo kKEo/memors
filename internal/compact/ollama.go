@@ -32,8 +32,7 @@ func NewOllama(rawURL, model string, allowRemote bool) (*Ollama, error) {
 	if err != nil {
 		return nil, err
 	}
-	host := u.Hostname()
-	if !allowRemote && host != "127.0.0.1" && host != "localhost" && host != "::1" {
+	if !allowRemote && !isLoopback(u) {
 		return nil, fmt.Errorf("ollama url %s is not loopback; pass --allow-remote to use it", rawURL)
 	}
 	if model == "" {
@@ -53,84 +52,23 @@ var pageSchema = map[string]any{
 	"required":   []string{"title", "content"},
 }
 
-// WritePage asks the model for a page from the payload. The prompt gives
-// the passages with their addresses and the facts that must be covered; the
-// result is validated by the same omission check as a human submission.
+// WritePage asks the model for a page from the payload.
 func (o *Ollama) WritePage(ctx context.Context, p PagePayload) (Result, error) {
-	var sb strings.Builder
-	fmt.Fprintf(&sb, "Write a concise markdown page titled %q from ONLY the passages below. Cite each passage you use by its address in parentheses, e.g. (memo://chunk/12). Cover every fact listed under FACTS. Do not add anything the passages do not say.\n\nPASSAGES\n", p.Entity.Canonical)
-	for _, c := range p.Chunks {
-		fmt.Fprintf(&sb, "\n[%s] %s\n%s\n", c.URI, c.Title, c.Text)
-	}
-	sb.WriteString("\nFACTS\n")
-	for _, f := range p.MustCover {
-		sb.WriteString("- " + f + "\n")
-	}
-	if p.Previous != "" {
-		sb.WriteString("\nPREVIOUS PAGE (update it)\n" + p.Previous + "\n")
-	}
-	return o.chat(ctx, sb.String())
+	return o.chat(ctx, pagePrompt(p))
 }
 
-// WriteTopic asks the model for a chapter page from its payload: the member
-// pages and passages, and the examples to quote.
+// WriteTopic asks the model for a chapter page from its payload.
 func (o *Ollama) WriteTopic(ctx context.Context, p TopicPayload) (Result, error) {
-	var sb strings.Builder
-	fmt.Fprintf(&sb, "Write the markdown chapter titled %q of a book about a knowledge base, from ONLY the material below. %s\n", p.Chapter.Title, topicGuide)
-	if p.Chapter.Scope != "" {
-		fmt.Fprintf(&sb, "\nSCOPE\n%s\n", p.Chapter.Scope)
-	}
-	sb.WriteString("\nMEMBERS\n")
-	for _, m := range p.Members {
-		fmt.Fprintf(&sb, "\n## %s [%s]\n", m.Title, firstOf(m.PageURI, m.URI))
-		if m.Page != "" {
-			sb.WriteString(m.Page + "\n")
-		}
-		for _, c := range m.Passages {
-			fmt.Fprintf(&sb, "\n[%s] %s\n%s\n", c.URI, c.Title, c.Text)
-		}
-	}
-	if len(p.Examples) > 0 {
-		sb.WriteString("\nEXAMPLES (quote word for word)\n")
-		for _, c := range p.Examples {
-			fmt.Fprintf(&sb, "\n[%s] %s\n%s\n", c.URI, c.Title, c.Text)
-		}
-	}
-	sb.WriteString("\nNAME EVERY ONE OF\n")
-	for _, n := range p.MustCover {
-		sb.WriteString("- " + n + "\n")
-	}
-	if p.Previous != "" {
-		sb.WriteString("\nPREVIOUS CHAPTER (update it)\n" + p.Previous + "\n")
-	}
-	return o.chat(ctx, sb.String())
+	return o.chat(ctx, topicPrompt(p))
 }
 
 // WriteOverview asks the model for the overview page from the chapter pages.
 func (o *Ollama) WriteOverview(ctx context.Context, p OverviewPayload) (Result, error) {
-	var sb strings.Builder
-	fmt.Fprintf(&sb, "Write the markdown overview page of a book about the knowledge base %q, from ONLY the chapters below. %s\n\nCHAPTERS\n", p.Namespace, overGuide)
-	for _, c := range p.Chapters {
-		fmt.Fprintf(&sb, "\n## %s [%s]\n", c.Title, c.PageURI)
-		if c.Scope != "" {
-			sb.WriteString(c.Scope + "\n")
-		}
-		if c.Page != "" {
-			sb.WriteString(c.Page + "\n")
-		}
-	}
-	if p.Previous != "" {
-		sb.WriteString("\nPREVIOUS OVERVIEW (update it)\n" + p.Previous + "\n")
-	}
-	return o.chat(ctx, sb.String())
+	return o.chat(ctx, overviewPrompt(p))
 }
 
-func firstOf(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
-}
+// Name is the executor's name in reports and in the audit trail.
+func (o *Ollama) Name() string { return "ollama/" + o.Model }
 
 // chat sends one prompt and reads back the title and content.
 func (o *Ollama) chat(ctx context.Context, prompt string) (Result, error) {
@@ -171,5 +109,5 @@ func (o *Ollama) chat(ctx context.Context, prompt string) (Result, error) {
 	if strings.TrimSpace(out.Content) == "" {
 		return Result{}, errors.New("ollama: empty page")
 	}
-	return Result{Title: out.Title, Content: out.Content, Reason: "written by ollama/" + o.Model}, nil
+	return Result{Title: out.Title, Content: out.Content, Reason: "written by " + o.Name()}, nil
 }

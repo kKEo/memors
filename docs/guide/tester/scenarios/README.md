@@ -11,7 +11,7 @@ real knowledge base is a living system:
 - someone forgets a record and expects it gone everywhere
 
 **Scenario tests** script exactly that. A scenario is a YAML file of steps. Named actors act on
-one knowledge base under a fake clock: agents call the ten MCP tools over real in-memory
+one knowledge base under a fake clock: agents call the eleven MCP tools over real in-memory
 sessions, and a human uses the CLI channel. Each step can state what must be observable
 afterwards: search results, outputs, audit rows, lint findings, status counters. After
 **every** step, a pack of fifteen invariants checks the whole store.

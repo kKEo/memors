@@ -10,7 +10,7 @@ It began as a Go rewrite of [obra/private-journal-mcp](https://github.com/obra/p
 
 ## What it does
 
-Claude (or any MCP client) gets ten tools over one knowledge base:
+Claude (or any MCP client) gets eleven tools over one knowledge base:
 
 | Tool | Purpose |
 |---|---|
@@ -21,8 +21,9 @@ Claude (or any MCP client) gets ten tools over one knowledge base:
 | `forget` | Retire a document or fact with a reason; it leaves every index and its address resolves to "forgotten on … because …". Tool calls may only retire records written by tools |
 | `promote` | Ask to raise a record's trust; tool calls cannot do it themselves. Clients that can show a dialog ask the human directly (excerpt, source, target level); others get the command a human runs |
 | `explore` | Walk the graph index from one named thing: the passages that mention it and the things mentioned alongside it, each with evidence addresses |
-| `compact` | Propose tidying work: entities that deserve a page, stale pages, facts that disagree, near-duplicate names and passages. Each item carries the passages and facts needed; the server never writes a page |
-| `submit` | Hand back a page, a conflict decision or a merge decision. Pages are stored as derived (`is_inference`) with the passages they cite; the omission check reports facts the page left out; `dry_run` shows the diff first |
+| `inquire` | Record a question the knowledge base could not answer. It waits in the work queue until a client that can reach the sources adds the answer; clients a human registered as experts for the namespace are told at their next session. Repeats are counted, not duplicated |
+| `compact` | Propose tidying work: entities that deserve a page, stale pages, facts that disagree, near-duplicate names and passages. Each item carries the passages and facts needed; the server never writes a page. The same queue lists open questions, those for the caller first |
+| `submit` | Hand back a page, a conflict decision, a merge decision, or the answer to a question (the addresses that now hold it). Pages are stored as derived (`is_inference`) with the passages they cite; the omission check reports facts the page left out; `dry_run` shows the diff first |
 | `status` | Namespaces, the embedding model, pending vectors, background jobs, graph and page counts |
 
 On macOS, the optional menu-bar app **MemoRS Tray** (`tray/`, a separate binary; the only part built with cgo) shows the clients connected to each `memors-mcp serve --http` server, opens a server's Live page in a window, and starts and stops servers. Its setup assistant downloads, verifies and installs memors-mcp from the GitHub releases and sets up a first knowledge base, and its settings window covers the rest (launch at login, servers, embedding model). See [`docs/guide/user/menu-bar.md`](docs/guide/user/menu-bar.md).
@@ -109,7 +110,7 @@ Running the binary with no arguments starts the MCP server on stdio. From the te
 - `memors-mcp trust ls | promote <uri> --to user|curated | demote <uri> --to agent|user` — the human channel for trust; every change is audited
 - `memors-mcp explore <name> [--ns --hops 1|2 --as-of --json]` — walk the graph index from one entity: its passages and the entities mentioned alongside it, with evidence addresses
 - `memors-mcp graph merges [--state open|merged|rejected|all] | merge <id> | reject <id> | rebuild [--ns]` — the review queue of near-duplicate entity names (nothing is merged without a human decision); `rebuild` re-extracts mentions for files written before the graph layer or after an extraction change
-- `memors-mcp compact [--ns --kinds page,stale,conflict,merge,duplicate,outline,topic,overview --lint --json]` — propose compaction work, including the book's outline, chapters and overview; `--executor ollama [--apply]` writes the page, chapter and overview items with a local model (`MEMORS_OLLAMA_URL`, `MEMORS_OLLAMA_MODEL`; dry run unless `--apply`)
+- `memors-mcp compact [--ns --kinds page,stale,conflict,merge,duplicate,outline,topic,overview --lint --json]` — propose compaction work, including the book's outline, chapters and overview; `--executor ollama|openai [--apply]` writes the page, chapter and overview items with a local model (`MEMORS_OLLAMA_URL`, `MEMORS_OLLAMA_MODEL`) or any OpenAI-compatible server (`MEMORS_OPENAI_URL`, `MEMORS_OPENAI_MODEL`, `MEMORS_OPENAI_API_KEY`); dry run unless `--apply`
 - `memors-mcp submit <item-id> [--content-file page.md | --keep <memo://fact/..> | --accept|--reject | --skip] [--reason ..] [--dry-run]` — the human side of a work item
 - `memors-mcp lint [--ns]` — contradictions, orphan entities, missing or stale pages, expired facts, holes in the book; changes nothing
 - `memors-mcp pages ls [--ns --stale]` — list curated pages
@@ -144,6 +145,7 @@ The old spellings `--stats` and `--redownload-model` still work for one release 
 | `MEMORS_MODEL` | no | Embedding model id from `memors-mcp model ls` (default `granite-small-r2`). Queries use that model's vectors; run `memors-mcp reindex` after switching |
 | `MEMORS_PROFILE` | no | Ranking profile (default `default`); see `memors-mcp profiles show` |
 | `MEMORS_OLLAMA_URL`, `MEMORS_OLLAMA_MODEL` | no | Optional local model for `memors-mcp compact --executor ollama`; loopback only unless `--allow-remote`. Nothing else uses it |
+| `MEMORS_OPENAI_URL`, `MEMORS_OPENAI_MODEL`, `MEMORS_OPENAI_API_KEY` | no | Optional OpenAI-compatible server (LM Studio, llama.cpp, vLLM, a hosted API) for `memors-mcp compact --executor openai`: the API base before `/chat/completions`, the model name, and an optional bearer key. Loopback only unless `--allow-remote`. Nothing else uses it |
 | `MEMORS_METRICS_ADDR` | no | Same as `serve --metrics-addr`: expose Prometheus metrics at `http://<addr>/metrics`. Loopback addresses only; off when empty |
 | `MEMORS_LOG_FORMAT` | no | `text` (default) or `json`; structured logs on stderr |
 | `MEMORS_LOG_LEVEL` | no | `debug`, `info` (default), `warn`, `error` |

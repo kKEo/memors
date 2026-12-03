@@ -83,7 +83,7 @@ func TestStatusAndVerify(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.SchemaVersion != 6 || st.Sources != 1 || st.LiveDocuments != 1 || st.Chunks != res.Chunks || st.DefaultModel != "hash" || st.PendingEmbeddings["hash"] != 0 || len(st.Namespaces) != 1 {
+	if st.SchemaVersion != 7 || st.Sources != 1 || st.LiveDocuments != 1 || st.Chunks != res.Chunks || st.DefaultModel != "hash" || st.PendingEmbeddings["hash"] != 0 || len(st.Namespaces) != 1 {
 		t.Fatalf("status %+v", st)
 	}
 	rep, err := s.Verify(ctx, false)

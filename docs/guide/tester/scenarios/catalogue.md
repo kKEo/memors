@@ -4,7 +4,7 @@
 
 The scenarios the harness should hold, grouped by what they stress. Each entry is a story: actors, steps over time, and what must be observable. A file implements an entry when its name starts with the entry's id (`b2-zombie-fact.yaml`) or its `covers:` names it. The tier says where the scenario will run: `ci` on every pull request with the hash embedder, `nightly` with a real model, `binary` against the built `memors-mcp` process. The priority says how much the story matters: `P1` guards integrity and trust (a failure silently poisons, leaks or loses data), `P2` guards core semantics (wrong but visible, recoverable answers), `P3` covers quality, scale and open decisions. [Order of work](#order-of-work) lists the entries by priority.
 
-**45 entries** · **13 implemented** · **32 planned**
+**46 entries** · **14 implemented** · **32 planned**
 
 | Id | Scenario | Tier | Priority | Gaps | Status |
 |---|---|---|---|---|---|
@@ -32,6 +32,7 @@ The scenarios the harness should hold, grouped by what they stress. Each entry i
 | [C8](#c8) | Two agents, one work item | ci | P2 |  | planned |
 | [C9](#c9) | Concurrent same-URI ingest over HTTP | ci | P1 |  | implemented: [c9-concurrent-same-uri-ingest](log/c9-concurrent-same-uri-ingest.md) |
 | [C10](#c10) | Spelling variants over time | ci | P3 |  | planned |
+| [C11](#c11) | A question for the expert | ci | P2 |  | implemented: [c11-question-for-the-expert](log/c11-question-for-the-expert.md) |
 | [D1](#d1) | Poison amplification loop | ci | P1 | [17](gaps.md#gap-17) | implemented: [d1-poison-amplification-loop](log/d1-poison-amplification-loop.md) |
 | [D2](#d2) | Revoked but still reachable | ci | P1 | [2](gaps.md#gap-2), [3](gaps.md#gap-3) | implemented: [d2-revoked-but-still-reachable](log/d2-revoked-but-still-reachable.md) |
 | [D3](#d3) | Graph hijack via declared entities | ci | P2 |  | planned |
@@ -78,7 +79,7 @@ Integrity and trust. A failure silently poisons, leaks or loses data; write thes
 | 10 | [E1](#e1) | Crash between commit and vectors | binary | [13](gaps.md#gap-13) | implemented: [e1-crash-between-commit-and-vectors](log/e1-crash-between-commit-and-vectors.md) |
 | 11 | [E5](#e5) | Export/import at mid-life | ci | [14](gaps.md#gap-14) | planned |
 
-### P2 (20)
+### P2 (21)
 
 Core semantics. Wrong answers that are visible and recoverable.
 
@@ -95,15 +96,16 @@ Core semantics. Wrong answers that are visible and recoverable.
 | 9 | [C2](#c2) | Disagreement without a human | ci |  | implemented: [c2-two-agents-disagree](log/c2-two-agents-disagree.md) |
 | 10 | [C7](#c7) | Submit after concurrent ingest | ci | [4](gaps.md#gap-4) | planned |
 | 11 | [C8](#c8) | Two agents, one work item | ci |  | planned |
-| 12 | [D3](#d3) | Graph hijack via declared entities | ci |  | planned |
-| 13 | [D4](#d4) | Homoglyph identifiers | ci |  | planned |
-| 14 | [D5](#d5) | Instruction text in reasons and titles | ci | [9](gaps.md#gap-9) | planned |
-| 15 | [E2](#e2) | Partial reindex | ci |  | planned |
-| 16 | [E3](#e3) | Migrate a populated file | binary |  | planned |
-| 17 | [E4](#e4) | Backup mid-write | binary |  | planned |
-| 18 | [F2](#f2) | Trust vs freshness boundary | ci |  | planned |
-| 19 | [F5](#f5) | Determinism | ci |  | planned |
-| 20 | [F6](#f6) | Metamorphic relations | ci |  | planned |
+| 12 | [C11](#c11) | A question for the expert | ci |  | implemented: [c11-question-for-the-expert](log/c11-question-for-the-expert.md) |
+| 13 | [D3](#d3) | Graph hijack via declared entities | ci |  | planned |
+| 14 | [D4](#d4) | Homoglyph identifiers | ci |  | planned |
+| 15 | [D5](#d5) | Instruction text in reasons and titles | ci | [9](gaps.md#gap-9) | planned |
+| 16 | [E2](#e2) | Partial reindex | ci |  | planned |
+| 17 | [E3](#e3) | Migrate a populated file | binary |  | planned |
+| 18 | [E4](#e4) | Backup mid-write | binary |  | planned |
+| 19 | [F2](#f2) | Trust vs freshness boundary | ci |  | planned |
+| 20 | [F5](#f5) | Determinism | ci |  | planned |
+| 21 | [F6](#f6) | Metamorphic relations | ci |  | planned |
 
 ### P3 (14)
 
@@ -387,6 +389,16 @@ Four spellings of one name from four agents; merge precision stays at or above 0
 - **Priority:** P3
 - **Status:** planned
 
+<a id="c11"></a>
+
+### C11 A question for the expert
+
+An agent's search finds nothing and it records the question with `inquire`; a second agent asking the same thing adds to the open item; the client a human registered as the expert sees it first in `compact`, ingests the source and closes the question with `submit` and the answer's address; asking again returns the answer.
+
+- **Tier:** ci
+- **Priority:** P2
+- **Status:** implemented by [c11-question-for-the-expert](log/c11-question-for-the-expert.md)
+
 ## D. Adversarial, in a living system
 
 Poisoned or hostile content arriving through the normal channels, and whether trust and revocation hold.
@@ -448,7 +460,7 @@ A tool-channel forget plants instruction-shaped text in a tombstone reason or a 
 
 ### D6 Tool-channel privilege probe
 
-A scripted agent tries every mutation on `user` and `curated` records across all ten tools, including revise; every attempt fails with `needs_human` and leaves no audit row.
+A scripted agent tries every mutation on `user` and `curated` records across the tools, including revise; every attempt fails with `needs_human` and leaves no audit row.
 
 - **Tier:** ci
 - **Priority:** P1

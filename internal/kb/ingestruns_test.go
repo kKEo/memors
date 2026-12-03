@@ -81,7 +81,7 @@ func TestIngestRunStalled(t *testing.T) {
 func TestMigrateV4ToV5(t *testing.T) {
 	ctx := context.Background()
 	_, db := openTestStore(t, nil)
-	for _, q := range []string{`DROP TABLE page_deps`, `DROP TABLE outline_members`, `DROP TABLE outline_chapters`, `DROP TABLE ingest_run_items`, `DROP TABLE ingest_runs`, `PRAGMA user_version = 4`} {
+	for _, q := range []string{`DROP TABLE experts`, `DROP TABLE page_deps`, `DROP TABLE outline_members`, `DROP TABLE outline_chapters`, `DROP TABLE ingest_run_items`, `DROP TABLE ingest_runs`, `PRAGMA user_version = 4`} {
 		if _, err := db.Exec(q); err != nil {
 			t.Fatal(err)
 		}

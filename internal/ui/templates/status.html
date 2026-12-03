@@ -3,7 +3,7 @@
 <tr><th>documents</th><td>{{.Status.LiveDocuments}} live, {{.Status.Revisions}} revisions, {{.Status.Sources}} sources</td></tr>
 <tr><th>passages / facts</th><td>{{.Status.Chunks}} / {{.Status.Facts}}</td></tr>
 <tr><th>graph</th><td>{{.Status.Graph.Entities}} entities · {{.Status.Graph.Mentions}} mentions · {{.Status.Graph.Edges}} typed edges · {{.Status.Graph.OpenMergeReview}} open merge candidates</td></tr>
-<tr><th>pages</th><td>{{.Status.Pages.Pages}} ({{.Status.Pages.StalePages}} stale) · {{.Status.Pages.OpenWorkItems}} open work items</td></tr>
+<tr><th>pages</th><td>{{.Status.Pages.Pages}} ({{.Status.Pages.StalePages}} stale) · {{.Status.Pages.OpenWorkItems}} open work items{{if .Status.Pages.OpenQuestions}} · {{.Status.Pages.OpenQuestions}} open questions{{end}}</td></tr>
 <tr><th>embedding model</th><td>{{.Status.DefaultModel}}{{range $m, $n := .Status.PendingEmbeddings}} · {{$m}}: {{$n}} pending{{end}}</td></tr>
 <tr><th>jobs</th><td>{{.Status.JobsQueued}} queued · {{.Status.JobsFailed}} failed</td></tr>
 <tr><th>last write</th><td>{{dt .Status.LastWrite}}</td></tr></table>

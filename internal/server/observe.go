@@ -241,8 +241,9 @@ func summarizeArgs(tool string, raw json.RawMessage) json.RawMessage {
 		"forget":   {"uri", "redact"},
 		"promote":  {"uri", "to"},
 		"explore":  {"entity", "namespace", "hops", "as_of"},
+		"inquire":  {"question", "namespace", "scope", "about", "tried", "reopen"},
 		"compact":  {"namespace", "kinds", "limit", "lint"},
-		"submit":   {"item_id", "keep", "accept", "skip", "dry_run"},
+		"submit":   {"item_id", "keep", "accept", "answer", "skip", "dry_run"},
 		"status":   {},
 	}[tool]
 	var in map[string]json.RawMessage

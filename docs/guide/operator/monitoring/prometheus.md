@@ -142,7 +142,7 @@ groups:
 | Budget truncation | `rate(memors_search_truncated_results_total[1h])` |
 | Knowledge-base size | `memors_kb_documents_live`, `memors_kb_chunks`, `memors_kb_facts` |
 | Per namespace | `memors_kb_namespace_documents` |
-| Backlog | `memors_kb_pending_embeddings`, `memors_kb_jobs_queued`, `memors_kb_work_items_open`, `memors_kb_pages_stale` |
+| Backlog | `memors_kb_pending_embeddings`, `memors_kb_jobs_queued`, `memors_kb_work_items_open`, `memors_kb_questions_open`, `memors_kb_pages_stale` |
 | File size | `memors_kb_db_size_bytes` |
 | Writes by channel | `sum by (channel) (rate(memors_store_writes_total[1h]))` |
 | Human approvals | `sum by (outcome) (increase(memors_mcp_elicitations_total[1d]))` |

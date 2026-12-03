@@ -1567,8 +1567,9 @@ func runGraph(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	}
 }
 
-// runCompact proposes compaction work; with --executor ollama it also does
-// the page items through a local model and submits them (dry run unless
+// runCompact proposes compaction work; with --executor it also does the page,
+// chapter and overview items through a model (ollama, or openai for any
+// server that speaks the OpenAI API) and submits them (dry run unless
 // --apply). The server never writes a page; this command is the client.
 func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("compact", flag.ContinueOnError)
@@ -1577,9 +1578,9 @@ func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) er
 	kinds := fs.String("kinds", "", "comma-separated: page,stale,conflict,merge,duplicate,outline,topic,overview (default: all)")
 	lint := fs.Bool("lint", false, "also print lint findings")
 	asJSON := fs.Bool("json", false, "print JSON")
-	executor := fs.String("executor", "", "ollama: write page, chapter and overview items with a local model (MEMORS_OLLAMA_URL, MEMORS_OLLAMA_MODEL)")
+	executor := fs.String("executor", "", "write page, chapter and overview items with a model: ollama (MEMORS_OLLAMA_URL, MEMORS_OLLAMA_MODEL) or openai, any OpenAI-compatible server (MEMORS_OPENAI_URL, MEMORS_OPENAI_MODEL, MEMORS_OPENAI_API_KEY)")
 	apply := fs.Bool("apply", false, "with --executor: submit the pages instead of a dry run, then go on to the chapters and the overview they unlock")
-	allowRemote := fs.Bool("allow-remote", false, "with --executor: allow a non-loopback MEMORS_OLLAMA_URL")
+	allowRemote := fs.Bool("allow-remote", false, "with --executor: allow a non-loopback MEMORS_OLLAMA_URL or MEMORS_OPENAI_URL")
 	if _, err := parseInterspersed(fs, args); err != nil {
 		return err
 	}
@@ -1610,7 +1611,12 @@ func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) er
 			if err != nil {
 				return err
 			}
-			items = append(items, list...)
+			for _, w := range list {
+				// Questions have their own listing (memors-mcp questions).
+				if w.Kind != compact.KindQuestion {
+					items = append(items, w)
+				}
+			}
 		}
 		return nil
 	}
@@ -1627,10 +1633,16 @@ func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) er
 		}
 	}
 	if *executor != "" {
-		if *executor != "ollama" {
-			return fmt.Errorf("unknown executor %q (only ollama)", *executor)
+		var ex compact.Executor
+		var err error
+		switch *executor {
+		case "ollama":
+			ex, err = compact.NewOllama(os.Getenv("MEMORS_OLLAMA_URL"), os.Getenv("MEMORS_OLLAMA_MODEL"), *allowRemote)
+		case "openai":
+			ex, err = compact.NewOpenAI(os.Getenv("MEMORS_OPENAI_URL"), os.Getenv("MEMORS_OPENAI_MODEL"), os.Getenv("MEMORS_OPENAI_API_KEY"), *allowRemote)
+		default:
+			err = fmt.Errorf("unknown executor %q (ollama or openai)", *executor)
 		}
-		ol, err := compact.NewOllama(os.Getenv("MEMORS_OLLAMA_URL"), os.Getenv("MEMORS_OLLAMA_MODEL"), *allowRemote)
 		if err != nil {
 			return err
 		}
@@ -1652,22 +1664,22 @@ func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) er
 					if err := json.Unmarshal(w.Payload, &p); err != nil {
 						return err
 					}
-					fmt.Fprintf(stdout, "ollama writing page for %s …\n", p.Entity.Canonical)
-					res, err = ol.WritePage(ctx, p)
+					fmt.Fprintf(stdout, "%s writing page for %s …\n", *executor, p.Entity.Canonical)
+					res, err = ex.WritePage(ctx, p)
 				case compact.KindTopic:
 					var p compact.TopicPayload
 					if err := json.Unmarshal(w.Payload, &p); err != nil {
 						return err
 					}
-					fmt.Fprintf(stdout, "ollama writing chapter %s …\n", p.Chapter.Title)
-					res, err = ol.WriteTopic(ctx, p)
+					fmt.Fprintf(stdout, "%s writing chapter %s …\n", *executor, p.Chapter.Title)
+					res, err = ex.WriteTopic(ctx, p)
 				case compact.KindOverview:
 					var p compact.OverviewPayload
 					if err := json.Unmarshal(w.Payload, &p); err != nil {
 						return err
 					}
-					fmt.Fprintf(stdout, "ollama writing the overview of %s …\n", p.Namespace)
-					res, err = ol.WriteOverview(ctx, p)
+					fmt.Fprintf(stdout, "%s writing the overview of %s …\n", *executor, p.Namespace)
+					res, err = ex.WriteOverview(ctx, p)
 				default:
 					continue
 				}
@@ -1676,7 +1688,7 @@ func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) er
 					slog.Error("work item failed", "item", w.ID, "err", err)
 					continue
 				}
-				rep, err := compact.Submit(ctx, store, w.ID, res, !*apply, "ollama/"+ol.Model, kb.ChannelWorker)
+				rep, err := compact.Submit(ctx, store, w.ID, res, !*apply, ex.Name(), kb.ChannelWorker)
 				if err != nil {
 					slog.Error("submit failed", "item", w.ID, "err", err)
 					continue
@@ -1723,6 +1735,9 @@ func printReport(w io.Writer, rep *compact.Report) {
 	if rep.PageURI != "" {
 		fmt.Fprintf(w, "  page %s", rep.PageURI)
 	}
+	if len(rep.Answers) > 0 {
+		fmt.Fprintf(w, "  answer %s", strings.Join(rep.Answers, ", "))
+	}
 	fmt.Fprintln(w)
 	if rep.Note != "" {
 		fmt.Fprintln(w, "  "+rep.Note)
@@ -1755,6 +1770,7 @@ func runSubmit(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	accept := fs.Bool("accept", false, "merge items: merge the names")
 	reject := fs.Bool("reject", false, "merge items: keep the names apart")
 	reason := fs.String("reason", "", "why (audited)")
+	answer := fs.String("answer", "", "question items: comma-separated memo:// addresses that now hold the answer")
 	skip := fs.Bool("skip", false, "close the item without doing anything")
 	dry := fs.Bool("dry-run", false, "show the diff and checks without writing")
 	positional, err := parseInterspersed(fs, args)
@@ -1762,9 +1778,9 @@ func runSubmit(ctx context.Context, args []string, stdout, stderr io.Writer) err
 		return err
 	}
 	if len(positional) != 1 {
-		return errors.New("usage: memors-mcp submit <item-id> [--content-file f.md --title t | --outline-file o.md | --keep <memo://fact/..> | --accept | --reject | --skip] [--reason ..] [--dry-run]")
+		return errors.New("usage: memors-mcp submit <item-id> [--content-file f.md --title t | --outline-file o.md | --keep <memo://fact/..> | --accept | --reject | --answer <memo://..>[,..] | --skip] [--reason ..] [--dry-run]")
 	}
-	res := compact.Result{Title: *title, Keep: *keep, Reason: *reason, Skip: *skip}
+	res := compact.Result{Title: *title, Keep: *keep, Reason: *reason, Answer: splitCSV(*answer), Skip: *skip}
 	if *contentFile != "" {
 		var b []byte
 		if *contentFile == "-" {

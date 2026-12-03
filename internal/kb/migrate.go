@@ -16,6 +16,7 @@ var migrations = []migration{
 	{4, "call_log_v4", migrateV4},
 	{5, "ingest_runs_v5", migrateV5},
 	{6, "outline_v6", migrateV6},
+	{7, "experts_v7", migrateV7},
 }
 
 type migration struct {

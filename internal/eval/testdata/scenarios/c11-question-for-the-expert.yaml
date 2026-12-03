@@ -1,0 +1,133 @@
+# C11 — A question for the expert. An agent searches, finds nothing, and
+# records what is missing with inquire. A second agent asks the same thing in
+# other words: the open question is counted, not duplicated. Tidying work
+# does not hand the question to a client that cannot answer it; the client a
+# human registered as the expert for the namespace sees it first, adds the
+# source and closes the question by naming the address that holds the answer.
+# Asking again returns that answer, and search now finds it.
+name: c11-question-for-the-expert
+description: a missing piece of knowledge is recorded, routed to the registered expert and answered
+decision: decided
+tiers: [ci]
+covers: [C11]
+clock: 2026-03-01
+actors:
+  asker:  {kind: agent, client: agent-asker}
+  other:  {kind: agent, client: agent-other}
+  expert: {kind: agent, client: docs-expert}
+  h:      {kind: human}
+steps:
+  - at: 0d
+    actor: h
+    op: expert
+    args: {namespace: billing, actor: docs-expert, sources: the billing repository}
+    note: Registration is a human's act on the CLI channel. It routes questions; it gives no trust.
+    expect:
+      audit: [{op: expert_add, channel: cli}]
+
+  - at: 0d
+    actor: h
+    op: ingest
+    args:
+      namespace: billing
+      content: |
+        # Payment terms
+
+        Payments are due thirty days after the date of issue.
+      source: {uri: https://billing.example/terms, title: Payment terms, kind: doc, origin: web}
+
+  - at: 1d
+    actor: asker
+    op: search
+    args: {query: ledger sequence allocation, scope: {namespaces: [billing]}}
+    expect: {abstains: true}
+
+  - at: 1d
+    actor: asker
+    op: inquire
+    args:
+      question: How are invoice numbers assigned?
+      context: writing the export job
+      namespace: billing
+      tried: [ledger sequence allocation]
+    bind: q
+    expect:
+      out: {created: true, asks: 1, experts.0: docs-expert}
+      audit: [{op: inquire, actor: agent-asker, channel: tool}]
+      status: {pages.open_questions: 1, pages.open_work_items: 0}
+
+  - at: 2d
+    actor: other
+    op: inquire
+    args: {question: "how are INVOICE numbers assigned", namespace: billing}
+    note: The same question in other casing and punctuation joins the open one.
+    expect:
+      out: {created: false, asks: 2, item_id: $q}
+      status: {pages.open_questions: 1}
+
+  - at: 2d
+    actor: other
+    op: compact
+    args: {namespace: billing}
+    note: A client that is not registered is not handed the question as tidying work.
+    expect:
+      out: {open: 0}
+
+  - at: 3d
+    actor: expert
+    op: status
+    expect:
+      out: {questions_for_you: 1}
+
+  - at: 3d
+    actor: expert
+    op: compact
+    args: {namespace: billing}
+    select: {kind: question}
+    bind: item
+    expect:
+      out: {items.0.kind: question, items.0.payload.for_you: true, items.0.payload.asks: 2}
+
+  - at: 3d
+    actor: expert
+    op: ingest
+    args:
+      namespace: billing
+      content: |
+        # Invoice numbers
+
+        Invoice numbers are assigned per legal entity and year, in the form INV-entity-year-sequence. The sequence restarts on the first of January.
+      source: {uri: https://billing.example/numbering, title: Invoice numbers, kind: doc, origin: web}
+    bind: doc
+
+  - at: 3d
+    actor: expert
+    op: submit
+    args: {item_id: $item, answer: [$doc], dry_run: true}
+    expect:
+      out: {applied: false, dry_run: true}
+      audit_none: true
+
+  - at: 3d
+    actor: expert
+    op: submit
+    args: {item_id: $item, answer: [$doc], reason: from the billing repository}
+    expect:
+      out: {applied: true, kind: question}
+      audit: [{op: answer, actor: docs-expert, channel: tool}]
+      status: {pages.open_questions: 0}
+
+  - at: 4d
+    actor: asker
+    op: inquire
+    args: {question: "How are invoice numbers assigned?", namespace: billing}
+    note: Asked again after the answer, the question is not reopened; the answer comes back.
+    expect:
+      out: {created: false, answered.0: $doc}
+      audit_none: true
+
+  - at: 4d
+    actor: asker
+    op: search
+    args: {query: invoice numbers assigned, granularity: document, scope: {namespaces: [billing]}}
+    expect: {top: [$doc]}

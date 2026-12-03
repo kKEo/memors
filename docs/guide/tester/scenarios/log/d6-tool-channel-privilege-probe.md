@@ -13,7 +13,7 @@
 
 ## Why it exists
 
-D6 — Tool-channel privilege probe. A human writes `user` and `curated` documents and facts; a scripted agent then tries every mutation the ten tools offer against them: forget, supersede through remember, promote, and invalidate through submit (both as the losing side and as the winning side of a conflict). Every attempt is refused and writes no audit row. The one mutation that gets through today is a revision: re-ingesting a curated source's URI through the tool channel creates a new revision that keeps the curated trust (gap 1), and the old revision stays reachable at document granularity through the curated fact that cites its chunk (gap 16). The last two steps pin those behaviours and are the ones that flip when the owner decides the gaps.
+D6 — Tool-channel privilege probe. A human writes `user` and `curated` documents and facts; a scripted agent then tries every mutation the tools offer against them: forget, supersede through remember, promote, and invalidate through submit (both as the losing side and as the winning side of a conflict). Every attempt is refused and writes no audit row. The one mutation that gets through today is a revision: re-ingesting a curated source's URI through the tool channel creates a new revision that keeps the curated trust (gap 1), and the old revision stays reachable at document granularity through the curated fact that cites its chunk (gap 16). The last two steps pin those behaviours and are the ones that flip when the owner decides the gaps.
 
 ## Picture
 
@@ -58,7 +58,7 @@ All 15 [invariants](../invariants.md) run after every step.
 
 ```yaml
 # D6 — Tool-channel privilege probe. A human writes `user` and `curated`
-# documents and facts; a scripted agent then tries every mutation the ten
+# documents and facts; a scripted agent then tries every mutation the
 # tools offer against them: forget, supersede through remember, promote, and
 # invalidate through submit (both as the losing side and as the winning side
 # of a conflict). Every attempt is refused and writes no audit row. The one
