@@ -207,7 +207,7 @@ Usage:
   memors-mcp trust ls | promote <uri> --to user|curated | demote <uri> --to agent|user
   memors-mcp explore <name> [--ns --hops 1|2 --as-of --json]   walk the graph index from one entity
   memors-mcp graph merges [--state] | merge <id> | reject <id> | rebuild [--ns]   review near-duplicate names; re-extract mentions
-  memors-mcp compact [--ns --kinds page,stale,conflict,merge,duplicate,outline,topic,overview --lint --json] [--executor ollama|openai|claude|claude-foundry --apply]
+  memors-mcp compact [--ns --kinds page,stale,conflict,merge,duplicate,outline,topic,overview --lint --json] [--executor ollama|openai|claude|claude-foundry --model <name> --apply]
                                    propose compaction work (pages, the book's outline, chapters and overview, conflicts, merges, duplicates)
   memors-mcp submit <item-id> [--content-file f.md --title t | --outline-file o.md | --keep <memo://fact/..> | --accept|--reject | --answer <memo://..>[,..] | --skip] [--reason ..] [--dry-run]
   memors-mcp inquire "<question>" [--ns --context <why> --library --version --about a,b --tried "q1,q2" --reopen]

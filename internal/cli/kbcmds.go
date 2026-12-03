@@ -1579,10 +1579,14 @@ func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) er
 	lint := fs.Bool("lint", false, "also print lint findings")
 	asJSON := fs.Bool("json", false, "print JSON")
 	executor := fs.String("executor", "", "write page, chapter and overview items with a model: ollama (MEMORS_OLLAMA_URL, MEMORS_OLLAMA_MODEL) openai, any OpenAI-compatible server (MEMORS_OPENAI_URL, MEMORS_OPENAI_MODEL, MEMORS_OPENAI_API_KEY), claude, the Claude API (ANTHROPIC_API_KEY, MEMORS_CLAUDE_MODEL), or claude-foundry, Claude on Microsoft Foundry (ANTHROPIC_FOUNDRY_API_KEY, ANTHROPIC_FOUNDRY_RESOURCE, MEMORS_CLAUDE_MODEL)")
+	model := fs.String("model", "", "with --executor: the model to write with (on claude-foundry the deployment name); overrides MEMORS_OLLAMA_MODEL, MEMORS_OPENAI_MODEL or MEMORS_CLAUDE_MODEL")
 	apply := fs.Bool("apply", false, "with --executor: submit the pages instead of a dry run, then go on to the chapters and the overview they unlock")
 	allowRemote := fs.Bool("allow-remote", false, "with --executor ollama or openai: allow a non-loopback MEMORS_OLLAMA_URL or MEMORS_OPENAI_URL (the claude executors are always remote and do not need it)")
 	if _, err := parseInterspersed(fs, args); err != nil {
 		return err
+	}
+	if *model != "" && *executor == "" {
+		return errors.New("--model needs --executor: it names the model the executor writes with")
 	}
 	store, closeFn, err := openStore(ctx, stderr, kb.Options{}, nil)
 	if err != nil {
@@ -1633,17 +1637,24 @@ func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) er
 		}
 	}
 	if *executor != "" {
+		// --model wins over the executor's environment variable.
+		modelOr := func(env string) string {
+			if *model != "" {
+				return *model
+			}
+			return os.Getenv(env)
+		}
 		var ex compact.Executor
 		var err error
 		switch *executor {
 		case "ollama":
-			ex, err = compact.NewOllama(os.Getenv("MEMORS_OLLAMA_URL"), os.Getenv("MEMORS_OLLAMA_MODEL"), *allowRemote)
+			ex, err = compact.NewOllama(os.Getenv("MEMORS_OLLAMA_URL"), modelOr("MEMORS_OLLAMA_MODEL"), *allowRemote)
 		case "openai":
-			ex, err = compact.NewOpenAI(os.Getenv("MEMORS_OPENAI_URL"), os.Getenv("MEMORS_OPENAI_MODEL"), os.Getenv("MEMORS_OPENAI_API_KEY"), *allowRemote)
+			ex, err = compact.NewOpenAI(os.Getenv("MEMORS_OPENAI_URL"), modelOr("MEMORS_OPENAI_MODEL"), os.Getenv("MEMORS_OPENAI_API_KEY"), *allowRemote)
 		case "claude":
-			ex = compact.NewClaude(os.Getenv("MEMORS_CLAUDE_MODEL"))
+			ex = compact.NewClaude(modelOr("MEMORS_CLAUDE_MODEL"))
 		case "claude-foundry":
-			ex, err = compact.NewClaudeFoundry(os.Getenv("MEMORS_CLAUDE_MODEL"), os.Getenv("ANTHROPIC_FOUNDRY_API_KEY"), os.Getenv("ANTHROPIC_FOUNDRY_RESOURCE"), os.Getenv("ANTHROPIC_FOUNDRY_BASE_URL"))
+			ex, err = compact.NewClaudeFoundry(modelOr("MEMORS_CLAUDE_MODEL"), os.Getenv("ANTHROPIC_FOUNDRY_API_KEY"), os.Getenv("ANTHROPIC_FOUNDRY_RESOURCE"), os.Getenv("ANTHROPIC_FOUNDRY_BASE_URL"))
 		default:
 			err = fmt.Errorf("unknown executor %q (ollama, openai, claude or claude-foundry)", *executor)
 		}

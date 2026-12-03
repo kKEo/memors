@@ -48,7 +48,7 @@ func NewOpenAI(rawURL, model, key string, allowRemote bool) (*OpenAI, error) {
 		}
 	}
 	if model == "" {
-		return nil, errors.New("a model name is required (MEMORS_OPENAI_MODEL)")
+		return nil, errors.New("a model name is required (--model or MEMORS_OPENAI_MODEL)")
 	}
 	base := strings.TrimSuffix(strings.TrimRight(rawURL, "/"), "/chat/completions")
 	return &OpenAI{URL: base, Model: model, Key: key, HTTP: &http.Client{Timeout: 5 * time.Minute}}, nil

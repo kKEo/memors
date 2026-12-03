@@ -67,6 +67,14 @@ MEMORS_OLLAMA_MODEL=qwen2.5:7b-instruct memors-mcp compact --kinds page --execut
 - Use a non-thinking instruction model. Every page still goes through the same checks.
 - No MCP code path can reach the executor.
 
+Every executor takes its model from `--model <name>` when the flag is given, and from its
+environment variable otherwise:
+
+```bash
+memors-mcp compact --kinds page --executor ollama --model qwen2.5:7b-instruct
+memors-mcp compact --kinds page --executor claude --model claude-haiku-5-5
+```
+
 ## The optional OpenAI-compatible executor
 
 `--executor openai` does the same work through any server that speaks the OpenAI chat
@@ -80,7 +88,8 @@ memors-mcp compact --kinds page --executor openai          # dry run
 memors-mcp compact --kinds page --executor openai --apply  # submit
 ```
 
-- `MEMORS_OPENAI_URL` and `MEMORS_OPENAI_MODEL` are required; there is no default endpoint.
+- `MEMORS_OPENAI_URL` is required, and so is a model, from `--model` or `MEMORS_OPENAI_MODEL`;
+  there is no default endpoint.
 - The URL must be loopback unless `--allow-remote` is passed. With `--allow-remote` the
   passages and facts of every item leave the machine: like the Claude executors below, it sends
   knowledge-base content to another host only when you ask for it.
@@ -113,7 +122,7 @@ memors-mcp compact --kinds page --executor claude-foundry
   Anthropic, or to your Foundry resource. Naming the executor is the consent; `--allow-remote`
   is not needed and changes nothing here. A dry run sends the same content and costs the same
   tokens: it only skips storing the page.
-- `MEMORS_CLAUDE_MODEL` picks the model, default `claude-opus-5-5`. On Foundry it is the
+- `--model`, or `MEMORS_CLAUDE_MODEL`, picks the model, default `claude-opus-5-5`. On Foundry it is the
   deployment name, which defaults to the model id but can be anything you chose in the portal.
   A cheaper model such as `claude-haiku-5-5` is often enough for pages.
 - **Claude API credential:** `ANTHROPIC_API_KEY`, else `ANTHROPIC_AUTH_TOKEN`, else a profile

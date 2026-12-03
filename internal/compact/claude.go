@@ -14,7 +14,7 @@ import (
 )
 
 // ClaudeDefaultModel is the model, or on Microsoft Foundry the deployment
-// name, used when MEMORS_CLAUDE_MODEL is not set.
+// name, used when neither --model nor MEMORS_CLAUDE_MODEL names one.
 const ClaudeDefaultModel = "claude-opus-5-5"
 
 // claudeMaxTokens leaves room for a long chapter and stays inside the time
@@ -162,9 +162,9 @@ func (c *Claude) explain(err error) error {
 			hint = "check ANTHROPIC_FOUNDRY_API_KEY and that it belongs to this resource"
 		}
 	case http.StatusNotFound:
-		hint = fmt.Sprintf("check the model name %q (MEMORS_CLAUDE_MODEL)", c.Model)
+		hint = fmt.Sprintf("check the model name %q (--model or MEMORS_CLAUDE_MODEL)", c.Model)
 		if c.platform == "claude-foundry" {
-			hint = fmt.Sprintf("check that the resource has a deployment named %q (MEMORS_CLAUDE_MODEL)", c.Model)
+			hint = fmt.Sprintf("check that the resource has a deployment named %q (--model or MEMORS_CLAUDE_MODEL)", c.Model)
 		}
 	case http.StatusTooManyRequests:
 		hint = "rate limited; run the command again later"

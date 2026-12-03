@@ -36,7 +36,7 @@ func NewOllama(rawURL, model string, allowRemote bool) (*Ollama, error) {
 		return nil, fmt.Errorf("ollama url %s is not loopback; pass --allow-remote to use it", rawURL)
 	}
 	if model == "" {
-		return nil, errors.New("an ollama model name is required (MEMORS_OLLAMA_MODEL)")
+		return nil, errors.New("an ollama model name is required (--model or MEMORS_OLLAMA_MODEL)")
 	}
 	return &Ollama{URL: strings.TrimRight(rawURL, "/"), Model: model, HTTP: &http.Client{Timeout: 5 * time.Minute}}, nil
 }

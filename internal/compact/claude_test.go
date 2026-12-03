@@ -143,7 +143,7 @@ func TestClaudeReplies(t *testing.T) {
 		{"prose", claudeMessage(t, "end_turn", "Here is the page.", nil), "did not return the requested JSON", http.StatusOK},
 		{"empty page", claudeMessage(t, "end_turn", `{"title":"T","content":" "}`, nil), "empty page", http.StatusOK},
 		{"bad key", apiError("authentication_error"), "check ANTHROPIC_API_KEY", http.StatusUnauthorized},
-		{"unknown model", apiError("not_found_error"), `check the model name "claude-opus-5-5" (MEMORS_CLAUDE_MODEL)`, http.StatusNotFound},
+		{"unknown model", apiError("not_found_error"), `check the model name "claude-opus-5-5" (--model or MEMORS_CLAUDE_MODEL)`, http.StatusNotFound},
 		{"rate limit", apiError("rate_limit_error"), "rate limited", http.StatusTooManyRequests},
 		{"bad request", apiError("invalid_request_error"), "400", http.StatusBadRequest},
 	}

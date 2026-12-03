@@ -5,6 +5,9 @@ All notable changes. Tags follow semantic versioning; each tag has an eval repor
 
 ## [Unreleased]
 
+- **Compaction**: `memors-mcp compact --model <name>` names the model an executor writes with,
+  in place of `MEMORS_OLLAMA_MODEL`, `MEMORS_OPENAI_MODEL` or `MEMORS_CLAUDE_MODEL` (on
+  `claude-foundry`, the deployment name). It needs `--executor`.
 - **Compaction**: `memors-mcp compact --executor claude` writes page, chapter and overview
   items with a Claude model through the Claude API (`ANTHROPIC_API_KEY`), and
   `--executor claude-foundry` through Claude on Microsoft Foundry (`ANTHROPIC_FOUNDRY_API_KEY`
