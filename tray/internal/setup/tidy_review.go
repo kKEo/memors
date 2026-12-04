@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/kKEo/memors/tray/internal/kbcli"
 )
@@ -35,6 +36,22 @@ func excerpt(text string, max int) string {
 		cut = cut[:i]
 	}
 	return strings.TrimRight(cut, " \n\t,;:") + "…"
+}
+
+// sentence makes a remark read as a sentence: a capital first, a full
+// stop last.
+func sentence(text string) string {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return ""
+	}
+	r := []rune(text)
+	r[0] = unicode.ToUpper(r[0])
+	text = string(r)
+	if !strings.ContainsAny(text[len(text)-1:], ".!?") {
+		text += "."
+	}
+	return text
 }
 
 // factView is a fact as the review pages show it.
@@ -102,7 +119,7 @@ func (s *Server) decisionOf(server string, it kbcli.Item, evidence map[string]kb
 		if json.Unmarshal(it.Payload, &c) != nil || c.A.URI == "" || c.B.URI == "" {
 			return d, false
 		}
-		d.Subject, d.Reason, d.Rule = c.Subject.Canonical, c.Reason, c.Rule
+		d.Subject, d.Reason, d.Rule = c.Subject.Canonical, sentence(c.Reason), c.Rule
 		d.A, d.B = s.factView(server, c.A, evidence), s.factView(server, c.B, evidence)
 	case "merge":
 		var m kbcli.Merge

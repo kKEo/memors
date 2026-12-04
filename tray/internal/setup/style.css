@@ -109,7 +109,9 @@ th, td { text-align: left; padding: 8px 12px; border-top: 1px solid var(--line);
 th { border-top: 0; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 th:first-child, td:first-child { padding-left: 16px; }
 td input[type=text] { width: 100%; max-width: 170px; }
-td input[type=text].path { max-width: none; min-width: 200px; }
+td input[type=text].path { max-width: none; }
+table.folders td:first-child, table.folders th:first-child { width: 46%; }
+table.folders td input[type=text]:not(.path) { max-width: 120px; }
 td.center { text-align: center; }
 td .kb { font-weight: 500; }
 tr.add td { background: var(--bg); }

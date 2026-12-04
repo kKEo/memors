@@ -111,7 +111,7 @@ would be Choose… in the folder table. This one comes first, and saves. */}}
 <section class="group"><h2>Your documents and notes</h2>
 <div class="row"><div class="hint">Folders whose files belong in a knowledge base. <b>Tidy Up the Knowledge Base…</b> stores them as they are, as yours, and only what changed since the last time. Markdown and plain text files are taken (<code>.md</code>, <code>.markdown</code>, <code>.txt</code>); folders whose name starts with a dot are skipped.</div></div>
 <input type="hidden" name="tidy_folders" value="{{len .TidyFolders}}">
-<table>
+<table class="folders">
 <tr><th>Folder</th><th>Knowledge base</th><th>Namespace</th><th>Tags</th><th>Remove</th></tr>
 {{- range $i, $f := .TidyFolders}}
 <tr><td><input type="text" class="path" name="tf_path_{{$i}}" value="{{tilde $f.Path}}" aria-label="folder {{inc $i}}" data-label="Folder {{$f.Path}}"></td>
