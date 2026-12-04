@@ -246,10 +246,10 @@ entries:
 
 gaps:
   - id: gap-1
-    title: A tool-channel revision of a curated source stays curated
+    title: A tool-channel revision of a curated source stayed curated
     where: "`kb/store.go` `Ingest`"
-    decision: open
-    detail: "`Ingest` updates hash, etag, fetched_at and title on an existing source and never checks the channel cap; forget and supersede are guarded, revise is not."
+    decision: change
+    detail: "Changed: `Ingest` refuses a revision of a source whose trust is above the channel's cap, as forget and supersede already did; a tool call is told the revision needs a human, and unchanged content is still answered as unchanged. Before, `Ingest` updated hash, etag, fetched_at and title on an existing source and never checked the cap."
   - id: gap-2
     title: A fact whose evidence document is forgotten stays live with no evidence
     where: "`kb/schema_v1.go`, `kb/facts.go` `Forget`"

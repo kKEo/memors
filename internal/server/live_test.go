@@ -117,3 +117,25 @@ func newIdleServer(t *testing.T) *Server {
 	store := kb.NewStore(db, nil)
 	return New(store, retrieve.New(store, retrieve.Default, false), "v")
 }
+
+// The open-work count is cached: a snapshot inside the window repeats the
+// last count, and one past it counts again.
+func TestLiveOpenWorkIsCached(t *testing.T) {
+	srv := newIdleServer(t)
+	ctx := context.Background()
+	if snap := srv.Live(); snap.OpenWork != 0 {
+		t.Fatalf("open work on an empty knowledge base = %d", snap.OpenWork)
+	}
+	if _, _, err := srv.store.UpsertWorkItem(ctx, "default", "duplicate", "a|b", map[string]string{}); err != nil {
+		t.Fatal(err)
+	}
+	if snap := srv.Live(); snap.OpenWork != 0 {
+		t.Errorf("open work inside the cache window = %d, want the cached 0", snap.OpenWork)
+	}
+	srv.live.mu.Lock()
+	srv.live.workAt = time.Now().Add(-openWorkEvery - time.Second)
+	srv.live.mu.Unlock()
+	if snap := srv.Live(); snap.OpenWork != 1 {
+		t.Errorf("open work after the window = %d, want 1", snap.OpenWork)
+	}
+}

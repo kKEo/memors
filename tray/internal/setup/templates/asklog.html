@@ -21,9 +21,9 @@
 
 <section class="group"><h2>Cost{{if .Narrowed}} of this selection{{end}}</h2>
 <table class="totals">
-<tr><th>Period</th><th class="n">Questions</th><th class="n">Tokens</th><th class="n">Cost</th></tr>
+<tr><th>Period</th><th class="n">Questions</th><th class="n">Tokens</th>{{if .HasTidy}}<th class="n" title="Rounds of Tidy runs: compactions, and reading your documents">Of it, tidying</th>{{end}}<th class="n">Cost</th></tr>
 {{- range .Periods}}
-<tr><td>{{.Label}}</td><td class="n">{{.Count}}</td><td class="n">{{if .Tokens}}{{.Tokens}}{{else}}—{{end}}</td><td class="n"><b>{{.Cost}}</b>{{if .Unpriced}} <span class="muted" title="Questions Claude Code reported no cost for">+{{.Unpriced}} unknown</span>{{end}}</td></tr>
+<tr><td>{{.Label}}</td><td class="n">{{.Count}}</td><td class="n">{{if .Tokens}}{{.Tokens}}{{else}}—{{end}}</td>{{if $.Data.HasTidy}}<td class="n">{{if .Rounds}}{{.Tidy}} <span class="muted">in {{.Rounds}} round{{if ne .Rounds 1}}s{{end}}</span>{{else}}—{{end}}</td>{{end}}<td class="n"><b>{{.Cost}}</b>{{if .Unpriced}} <span class="muted" title="Questions Claude Code reported no cost for">+{{.Unpriced}} unknown</span>{{end}}</td></tr>
 {{- end}}
 </table>
 <div class="row"><div class="hint">Cost is what Claude Code reports for each question, in US dollars. With Claude Code's own sign-in (a subscription) it is what the question would cost at API prices, not a charge. A question that was stopped or ran out of time reports none.</div></div>

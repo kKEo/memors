@@ -28,6 +28,7 @@ type askLogData struct {
 	KB, Q   string   // the selection
 	KBs     []string // the knowledge bases in the record
 	Periods []logPeriod
+	HasTidy bool // the selection holds rounds of Tidy runs, so their share is shown
 	Rows    []logRow
 	Matches int // questions in the selection
 	Total   int // questions in the record
@@ -50,6 +51,10 @@ type logPeriod struct {
 	Cost     string
 	Unpriced int // questions claude reported no cost for
 	Tokens   string
+	// Tidy is the part of Cost that rounds of Tidy runs took, and Rounds
+	// how many of Count they are; both empty when there were none.
+	Tidy   string
+	Rounds int
 }
 
 // logRow is one question of the history.
@@ -102,6 +107,7 @@ func (s *Server) askLogPage(w http.ResponseWriter, r *http.Request) {
 	slices.Reverse(sel) // newest first
 	d.Matches = len(sel)
 	d.Periods = logPeriods(sel, time.Now())
+	d.HasTidy = d.Periods[len(d.Periods)-1].Rounds > 0
 
 	d.Pages = max(1, (len(sel)+logPageSize-1)/logPageSize)
 	d.Page = 1
@@ -143,20 +149,29 @@ func logPeriods(sel []asklog.Entry, now time.Time) []logPeriod {
 	out := make([]logPeriod, len(periods))
 	for i, p := range periods {
 		lp := logPeriod{Label: p.label}
-		cost, tokens := 0.0, 0
+		cost, tidy, tokens := 0.0, 0.0, 0
 		for _, e := range sel {
 			if e.Time.Before(p.from) {
 				continue
 			}
 			lp.Count++
+			if e.Tidy() {
+				lp.Rounds++
+			}
 			if e.CostUSD != nil {
 				cost += *e.CostUSD
+				if e.Tidy() {
+					tidy += *e.CostUSD
+				}
 			} else {
 				lp.Unpriced++
 			}
 			tokens += e.InputTokens + e.OutputTokens + e.CacheReadTokens + e.CacheWriteTokens
 		}
 		lp.Cost = money(cost)
+		if lp.Rounds > 0 {
+			lp.Tidy = money(tidy)
+		}
 		if tokens > 0 {
 			lp.Tokens = thousands(tokens)
 		}
@@ -210,6 +225,10 @@ func logFacts(e asklog.Entry) []fact {
 	add("Claude's end", e.StopReason)
 	add("Asked of it", e.Details)
 	switch {
+	case e.Kind == asklog.KindCompact:
+		add("Tidy run", "one round of a compaction: Claude Code wrote pages")
+	case e.Kind == asklog.KindLearn:
+		add("Tidy run", "one round of learning: Claude Code wrote notes and facts from documents")
 	case e.Kind == asklog.KindSummary && e.Revised:
 		add("Summary", e.Style+", of "+plural(e.Context, "answer")+", revising the one before")
 	case e.Kind == asklog.KindSummary:

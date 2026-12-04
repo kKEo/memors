@@ -13,12 +13,14 @@ make tray-test        # cd tray && go vet ./... && go test ./... -race -count=1
 |---|---|
 | `app` | Agents appearing and leaving, unreachable servers, start/stop/restart, autostart, shutdown, a bad config shown to the user, first-run behaviour, the update check and its menu, relaunch after an update |
 | `supervisor` | Starting and stopping the server, crashes, killing a stubborn process, the child's environment, log rotation, stopping a server the tray did not start |
-| `setup` | The setup wizard (install, knowledge base, failure paths), settings (tabs, save, refuse bad input, conflicts), the Ask page (the model by the question box, the Summarize popup and both forms of write-up, the conversations pane and resuming), the Ask history page (totals, selection, pages, clearing, the run details of each question), access control, connect pages for each client, the updates page |
+| `setup` | The setup wizard (install, knowledge base, failure paths), settings (tabs, save, refuse bad input, conflicts), the Ask page (the model by the question box, the Summarize popup and both forms of write-up, the conversations pane and resuming), the Ask history page (totals, selection, pages, clearing, the run details of each question), access control, connect pages for each client, the updates page, the Tidy window (the overview and its guards, a compaction run to its end and each way it stops, decisions and promotions with forged input, storing folders and reading them, files that are gone, the Tidy tab and its folder chooser) |
 | `installer` | Install, refusing bad downloads, release lookup errors, the tray's own install and app bundle |
-| `menu` | How each menu item renders |
+| `menu` | How each menu item renders, the open-work count on the Tidy item |
+| `kbcli` | The memors-mcp commands the Tidy window runs: their arguments, their environment, reading their JSON, a command that fails after printing, ingest lines as they arrive |
 | `discover` | Finding servers, refusing untrusted directories |
 | `client` | Reading `/live.json` and the login link, errors, loopback only |
 | `asklog` | The Ask history file: appending, reading past broken lines, permissions, clearing, dropping the older half at the size bound |
+| `ask` | The command line Claude Code is run with, sign-in, the stream it prints, and a job's tools: the ones it names are allowed, every other one is denied, `promote` and `forget` always |
 | small packages | `config`, `home`, `locate`, `loginitem`, `update`, `webpolicy`, `icon` |
 
 Most supervisor tests do not start a real server. The test binary re-executes itself as a fake
@@ -29,15 +31,18 @@ crashes and slow shutdowns can be scripted.
 
 | Variable | Enables | Network |
 |---|---|---|
-| `MEMORS_TRAY_E2E_BIN=<path to memors-mcp>` | `TestE2ERealServer`: the supervisor against a real built server, with `MEMORS_MODEL=not-a-model` so nothing downloads and search runs keyword-only | No |
+| `MEMORS_TRAY_E2E_BIN=<path to memors-mcp>` | `TestE2ERealServer`: the supervisor against a real built server. `TestE2ERealMemors` (kbcli): the Tidy window's commands against a real memors-mcp in a temporary home: storing a folder twice, an edited file, a contradiction decided, a fact promoted, a document forgotten. Both run with `MEMORS_MODEL=not-a-model` so nothing downloads | No |
 | `MEMORS_TRAY_LIVE_GITHUB=1` | `TestLiveGitHub` (installer) and `TestLiveWizard` (setup): download the real latest release | Yes |
+| `MEMORS_TRAY_LIVE_CLAUDE=1` with `MEMORS_TRAY_E2E_BIN` | `TestLiveJobTools` (ask): the real Claude Code gets only the tools a job names, and a tool it was not given never reaches the server. `TestLiveTidy` (setup): the Tidy window end to end against a real server: store a folder, have Claude read it, then compact. `MEMORS_TRAY_LIVE_MODEL` names the model. They spend real money: a few cents with `haiku` | Yes, and your Claude Code sign-in |
 
 ```bash
-make build && cd tray && MEMORS_TRAY_E2E_BIN="$PWD/../memors-mcp" go test ./internal/supervisor/ -run E2E -count=1 -v
+make build && cd tray && MEMORS_TRAY_E2E_BIN="$PWD/../memors-mcp" go test ./internal/supervisor/ ./internal/kbcli/ -run E2E -count=1 -v
+make build && cd tray && MEMORS_TRAY_LIVE_CLAUDE=1 MEMORS_TRAY_LIVE_MODEL=haiku MEMORS_TRAY_E2E_BIN="$PWD/../memors-mcp" \
+  go test ./internal/ask/ ./internal/setup/ -run 'TestLiveJobTools|TestLiveTidy' -count=1 -v -timeout 25m
 ```
 
-CI runs the end-to-end test on every pull request. The live GitHub tests are for a person to
-run before a release.
+CI runs the end-to-end tests on every pull request. The live GitHub and Claude tests are for a
+person to run before a release.
 
 ## Checks that are not Go tests
 
@@ -130,3 +135,33 @@ The conversations pane, in an Ask window with Claude Code installed:
 5. While a question is being answered, every button in the pane is greyed out.
 6. Narrow the window below 720 points: the pane goes, the conversation takes the width.
 7. A conversation with another knowledge base, asked from that server's window, is not listed.
+
+The Tidy window, with a running server whose knowledge base has a few documents, and Claude
+Code installed. Use a scratch `MEMORS_HOME`: a run spends tokens and changes the knowledge
+base.
+
+1. The server's submenu has **Tidy Up the Knowledge Base…**; with open work items it shows
+   their number. The window opens on **Overview**, with a row per namespace.
+2. **Look for new work**: the page comes back with *Looked for new work* and the counts.
+3. **Compact** › **Start**: steps appear as they happen, the newest in view; **Stop** is at
+   the top. Close the tab and open the window again: the run is still shown. When it ends,
+   the page says why and what it cost, and **History and cost** lists one entry per round.
+4. Set **Cost limit per run** to 0.05 on the **Tidy** tab and start again: the run stops at
+   the budget.
+5. Record two facts that disagree (`memors-mcp remember` twice), **Look for new work**, then
+   **Decisions**: both facts show with their passages. **Keep this one**: the item is gone,
+   and `memors-mcp facts ls --history` shows the other as replaced. The audit log has channel
+   `cli`.
+6. **Promote**: tick two facts and **Promote the ticked facts**. `memors-mcp trust ls` counts
+   them under `user`. Close the tab with a box ticked: the window asks before it closes.
+7. **Tidy** tab of Settings: **Choose…** opens the system's folder panel; the chosen folder
+   lands in the last row and the form says *Save to add it*. Press Return in a text field: the
+   form saves, the panel does not open. Save on another tab: the folders are still there.
+8. **Documents** › **Store**: the files are listed as they are stored, nothing is spent.
+   **Store** again: everything is unchanged. Edit one file, **Store and read**: one file is
+   stored, Claude reads one document, and its facts appear on **Promote**.
+9. Delete a stored file: **Documents** lists it under *No longer in their folder*. **Forget**:
+   `memors-mcp read <its memo://doc/ address>` says it was forgotten.
+10. Start a compaction, and while it runs open **Decisions** and **Promote**: their buttons
+    are greyed out and a banner says a run is working.
+11. Stop the server from the menu: the Tidy window says the server is not running.

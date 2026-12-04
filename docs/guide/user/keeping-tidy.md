@@ -10,6 +10,11 @@ A memory that grows for months collects loose ends:
 memors-mcp finds these. It does not fix them on its own. Claude does the writing, and you decide
 anything that matters.
 
+There are two ways to get it done. On a Mac, the menu-bar app has a window for it:
+**Tidy Up the Knowledge Base…** runs Claude for you, and shows you the decisions that are
+yours. See [Tidy up the knowledge base](menu-bar.md#tidy-up-the-knowledge-base). Anywhere, you
+can ask Claude yourself, as described below.
+
 ## Asking Claude to tidy up
 
 > Tidy up the memors knowledge base.

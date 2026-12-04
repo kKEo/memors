@@ -72,6 +72,26 @@ func (w *Windows) ShowMessage(key, text string) {
 	C.macwin_message(ck, ch)
 }
 
+// ChooseFolder asks the person for a folder with the system's panel, which
+// opens at start when that is a folder. It waits for the answer, so it is
+// called from a goroutine, never from the menu-bar loop; false when the
+// panel was cancelled.
+func (w *Windows) ChooseFolder(message, start string) (string, bool) {
+	cm := C.CString(message)
+	defer C.free(unsafe.Pointer(cm))
+	var cs *C.char
+	if start != "" {
+		cs = C.CString(start)
+		defer C.free(unsafe.Pointer(cs))
+	}
+	out := C.macwin_choose_folder(cm, cs)
+	if out == nil {
+		return "", false
+	}
+	defer C.free(unsafe.Pointer(out))
+	return C.GoString(out), true
+}
+
 // Has reports whether the window for key is open.
 func (w *Windows) Has(key string) bool {
 	w.mu.Lock()

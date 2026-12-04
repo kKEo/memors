@@ -436,3 +436,32 @@ void macwin_message(const char *ckey, const char *chtml) {
 		[mw.web loadHTMLString:html baseURL:nil];
 	});
 }
+
+char *macwin_choose_folder(const char *cmessage, const char *cstart) {
+	NSString *message = [NSString stringWithUTF8String:cmessage];
+	NSString *start = cstart ? [NSString stringWithUTF8String:cstart] : nil;
+	__block char *out = NULL;
+	void (^ask)(void) = ^{
+		NSOpenPanel *panel = [NSOpenPanel openPanel];
+		panel.canChooseFiles = NO;
+		panel.canChooseDirectories = YES;
+		panel.allowsMultipleSelection = NO;
+		panel.canCreateDirectories = NO;
+		panel.message = message;
+		panel.prompt = @"Choose";
+		if (start.length > 0) {
+			panel.directoryURL = [NSURL fileURLWithPath:start isDirectory:YES];
+		}
+		// A menu-bar app is not the active one when its panel opens.
+		[NSApp activateIgnoringOtherApps:YES];
+		if ([panel runModal] == NSModalResponseOK && panel.URL.isFileURL) {
+			out = strdup(panel.URL.fileSystemRepresentation);
+		}
+	};
+	if ([NSThread isMainThread]) {
+		ask();
+	} else {
+		dispatch_sync(dispatch_get_main_queue(), ask);
+	}
+	return out;
+}

@@ -364,6 +364,17 @@ func SummaryArgs(prompt string, o Options) []string {
 }
 
 func args(system, mcpConfig, prompt string, o Options) []string {
+	return argsWith(system, mcpConfig, prompt, o, nil)
+}
+
+// MemorsTools are the tools of the "memors" MCP server. A job names the
+// ones it may call; every other one is denied by name, so that a tool the
+// job has no business with is not even offered to the model.
+var MemorsTools = []string{"ingest", "search", "read", "remember", "forget", "promote", "explore", "inquire", "compact", "submit", "status"}
+
+// argsWith is args with the server's tools narrowed to tools; nil allows
+// them all.
+func argsWith(system, mcpConfig, prompt string, o Options, tools []string) []string {
 	args := []string{
 		"-p", "--output-format", "stream-json", "--verbose", // one JSON event per line, as claude works
 		"--include-partial-messages", // the answer's text as it is written
@@ -375,8 +386,20 @@ func args(system, mcpConfig, prompt string, o Options) []string {
 		"--max-turns", strconv.Itoa(o.turns()),
 		"--system-prompt", system,
 	}
-	if mcpConfig != "" {
+	switch {
+	case mcpConfig == "":
+	case tools == nil:
 		args = append(args, "--mcp-config", mcpConfig, "--allowedTools", "mcp__memors__*")
+	default:
+		var allow, deny []string
+		for _, t := range MemorsTools {
+			if slices.Contains(tools, t) {
+				allow = append(allow, toolPrefix+t)
+			} else {
+				deny = append(deny, toolPrefix+t)
+			}
+		}
+		args = append(args, "--mcp-config", mcpConfig, "--allowedTools", strings.Join(allow, ","), "--disallowedTools", strings.Join(deny, ","))
 	}
 	if o.Model != "" {
 		args = append(args, "--model", o.Model)
@@ -558,6 +581,62 @@ func (r *Runner) Summarize(ctx context.Context, sum Summary, history []Exchange,
 	}
 	return r.run(ctx, o, bin, "summarize ("+sum.Normal().Style+")", nil, func(string) []string {
 		return SummaryArgs(SummaryPrompt(sum, history), o)
+	}, progress)
+}
+
+// Job is a piece of work claude does in a knowledge base with a named set
+// of its tools: writing the pages a compaction asks for, or notes and facts
+// from documents. It signs in as Ask does; the model and the limits are its
+// own.
+type Job struct {
+	Name   string // names the run in the log
+	System string // the system prompt
+	Prompt string
+	// Tools are the server's tools the job may call, by their bare names
+	// (compact, submit, ...). Every other tool of the server is denied.
+	// promote and forget are never allowed, whatever is listed here.
+	Tools        []string
+	Model        string
+	Effort       string
+	MaxTurns     int
+	Timeout      time.Duration
+	MaxBudgetUSD float64
+	Instructions string // added to the end of System
+}
+
+// humanOnly are the tools no job gets: raising trust and forgetting are a
+// person's to do.
+var humanOnly = []string{"promote", "forget"}
+
+// JobArgs is the command line (after the executable) of a job.
+func JobArgs(mcpConfig string, j Job, o Options) []string {
+	tools := []string{}
+	for _, t := range j.Tools {
+		if slices.Contains(MemorsTools, t) && !slices.Contains(humanOnly, t) && !slices.Contains(tools, t) {
+			tools = append(tools, t)
+		}
+	}
+	return argsWith(j.System, mcpConfig, j.Prompt, o, tools)
+}
+
+// Job runs j against srv, as Ask runs a question: progress is called for
+// each tool claude calls and each piece of text it writes, cancelling ctx
+// stops it (ErrStopped), and the Answer says what the run cost.
+func (r *Runner) Job(ctx context.Context, srv Server, j Job, progress func(Event)) (Answer, error) {
+	o, bin, err := r.prepare()
+	if err != nil {
+		return Answer{}, err
+	}
+	if j.Model == "" {
+		return Answer{}, errors.New("no model was named for the job")
+	}
+	o.Model, o.Effort, o.MaxTurns, o.Timeout, o.MaxBudgetUSD, o.Instructions = j.Model, j.Effort, j.MaxTurns, j.Timeout, j.MaxBudgetUSD, j.Instructions
+	cfg, err := MCPConfig(srv)
+	if err != nil {
+		return Answer{}, err
+	}
+	return r.run(ctx, o, bin, j.Name+" "+srv.URL, cfg, func(cfgPath string) []string {
+		return JobArgs(cfgPath, j, o)
 	}, progress)
 }
 
@@ -799,7 +878,7 @@ func toolDetail(input json.RawMessage) string {
 	if json.Unmarshal(input, &in) != nil {
 		return ""
 	}
-	for _, key := range []string{"query", "uri", "entity", "topic", "name"} {
+	for _, key := range []string{"query", "uri", "entity", "topic", "name", "title", "statement", "question"} {
 		if s, ok := in[key].(string); ok && strings.TrimSpace(s) != "" {
 			s = strings.Join(strings.Fields(s), " ")
 			if r := []rune(s); len(r) > 120 {

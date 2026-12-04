@@ -37,6 +37,9 @@ type Snapshot struct {
 	Background string    `json:"background"` // backfill / reindex state, e.g. "running", "done: 12 vectors"
 	Sessions   []Session `json:"sessions"`
 	InFlight   []Call    `json:"in_flight"`
+	// OpenWork counts the open compaction work items (questions aside). It
+	// is refreshed about twice a minute, not on every request.
+	OpenWork int `json:"open_work"`
 }
 
 // Session is one connected MCP client.

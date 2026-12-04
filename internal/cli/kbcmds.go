@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -58,7 +59,7 @@ func runIngest(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	fs.SetOutput(stderr)
 	ns := fs.String("ns", "default", "namespace (shelf) to write to")
 	kind := fs.String("kind", kb.KindDoc, "doc|note|code|conversation")
-	uri := fs.String("uri", "", "where the content came from (URL); empty for notes")
+	uri := fs.String("uri", "", "where the content came from (URL); default for a file: its file:// path")
 	title := fs.String("title", "", "title (default: first heading or file name)")
 	library := fs.String("library", "", "library the docs belong to, e.g. grpc/grpc-go")
 	version := fs.String("version", "", "version, tag or commit the content belongs to")
@@ -66,6 +67,11 @@ func runIngest(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	origin := fs.String("origin", "", "web|user-said|agent-derived (default: web when --uri is set, else user-said)")
 	docCtx := fs.String("context", "", "one sentence of context prepended to every chunk")
 	embed := fs.Bool("embed", true, "embed chunks now (false: queue vectors for `memors-mcp backfill`)")
+	tags := fs.String("tags", "", "comma-separated tags for new sources")
+	ext := fs.String("ext", "md", "with a directory: comma-separated file extensions to take (ignored with --kind code)")
+	keepGoing := fs.Bool("keep-going", false, "skip empty files and carry on after a file fails, instead of stopping at the first")
+	maxBytes := fs.Int64("max-bytes", 0, "skip files larger than this many bytes (0: no limit)")
+	asJSON := fs.Bool("json", false, "print one JSON object per file, then a summary object (JSON Lines)")
 	positional, err := parseInterspersed(fs, args)
 	if err != nil {
 		return err
@@ -82,29 +88,16 @@ func runIngest(ctx context.Context, args []string, stdout, stderr io.Writer) err
 			*origin = kb.OriginWeb
 		}
 	}
-
-	embedder, cleanup := loadEmbedder(ctx, *embed, stderr)
-	defer cleanup()
-	store, closeFn, err := openStore(ctx, stderr, kb.Options{}, embedder)
-	if err != nil {
-		return err
+	exts := map[string]bool{}
+	for _, e := range splitCSV(*ext) {
+		exts["."+strings.ToLower(strings.TrimPrefix(e, "."))] = true
 	}
-	defer closeFn()
 
-	type item struct {
-		name    string
-		content string
-	}
-	var items []item
+	// Files are listed first and read one at a time, so a large folder is
+	// never held in memory.
+	var paths []string
 	target := positional[0]
-	switch target {
-	case "-":
-		b, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return err
-		}
-		items = append(items, item{name: "stdin", content: string(b)})
-	default:
+	if target != "-" {
 		info, err := os.Stat(target)
 		if err != nil {
 			return err
@@ -114,35 +107,46 @@ func runIngest(ctx context.Context, args []string, stdout, stderr io.Writer) err
 				if err != nil {
 					return err
 				}
-				if d.IsDir() || d.Name() == "_index.md" || strings.HasPrefix(d.Name(), ".") || isExportTOC(p, d.Name()) {
+				if d.IsDir() {
+					// Hidden folders (.git, .obsidian, .trash) hold no documents.
+					if p != target && strings.HasPrefix(d.Name(), ".") {
+						return filepath.SkipDir
+					}
 					return nil
 				}
-				if *kind != kb.KindCode && !strings.HasSuffix(strings.ToLower(d.Name()), ".md") {
+				if d.Name() == "_index.md" || strings.HasPrefix(d.Name(), ".") || isExportTOC(p, d.Name()) {
 					return nil
 				}
-				b, err := os.ReadFile(p)
-				if err != nil {
-					return err
+				if *kind != kb.KindCode && !exts[strings.ToLower(filepath.Ext(d.Name()))] {
+					return nil
 				}
-				items = append(items, item{name: p, content: string(b)})
+				paths = append(paths, p)
 				return nil
 			})
 			if err != nil {
 				return err
 			}
 		} else {
-			b, err := os.ReadFile(target)
-			if err != nil {
-				return err
-			}
-			items = append(items, item{name: target, content: string(b)})
+			paths = append(paths, target)
+		}
+		if len(paths) == 0 {
+			return fmt.Errorf("nothing to ingest (no .%s files found)", strings.Join(splitCSV(*ext), ", ."))
 		}
 	}
-	if len(items) == 0 {
-		return errors.New("nothing to ingest (no .md files found)")
-	}
 
-	runID, err := store.StartIngestRun(ctx, kb.IngestRunInput{Channel: kb.ChannelCLI, Actor: "cli", Namespace: *ns, Total: len(items)})
+	embedder, cleanup := loadEmbedder(ctx, *embed, stderr)
+	defer cleanup()
+	store, closeFn, err := openStore(ctx, stderr, kb.Options{}, embedder)
+	if err != nil {
+		return err
+	}
+	defer closeFn()
+
+	total := len(paths)
+	if target == "-" {
+		total = 1
+	}
+	runID, err := store.StartIngestRun(ctx, kb.IngestRunInput{Channel: kb.ChannelCLI, Actor: "cli", Namespace: *ns, Total: total})
 	if err != nil {
 		fmt.Fprintf(stderr, "warning: ingest run not tracked: %v\n", err)
 	}
@@ -163,34 +167,60 @@ func runIngest(ctx context.Context, args []string, stdout, stderr io.Writer) err
 		return runErr
 	}
 
-	var written, dedup, pending, skipped int
-	for _, it := range items {
-		fm, body := kb.ParseExported(it.content)
+	enc := json.NewEncoder(stdout)
+	// report prints one file's outcome: a JSON line, or the text line.
+	report := func(line ingestLine, text string) {
+		if *asJSON {
+			_ = enc.Encode(line)
+			return
+		}
+		fmt.Fprintln(stdout, text)
+	}
+
+	sum := ingestSummary{Summary: true}
+	one := func(name, path, content string) error {
+		fm, body := kb.ParseExported(content)
 		memoKind, memoID, _ := kb.ParseURI(fm.MemoURI)
 		if fm.Kind == "page" || memoKind == "page" {
 			// A page from `export --md` is derived text: the knowledge base
 			// rebuilds it from its sources, it is never ingested as a document.
-			skipped++
-			fmt.Fprintf(stdout, "skipped (derived page)  %s\n", it.name)
-			continue
+			sum.Pages++
+			report(ingestLine{Path: name, Status: "skipped", Reason: "derived page"}, "skipped (derived page)  "+name)
+			return nil
+		}
+		if *keepGoing && strings.TrimSpace(body) == "" {
+			sum.Skipped++
+			report(ingestLine{Path: name, Status: "skipped", Reason: "empty"}, "skipped (empty)  "+name)
+			return nil
 		}
 		if firstNonEmpty(fm.Kind, *kind) == kb.KindCode && fm.MemoURI == "" {
-			body = fenceCode(it.name, body)
+			body = fenceCode(name, body)
+		}
+		// A file is identified by where it lives, so ingesting it again
+		// revises its source instead of adding another one. Front matter
+		// from `export --md` and --uri still win.
+		sourceURI := firstNonEmpty(fm.SourceURI, *uri)
+		adopt := false
+		if sourceURI == "" && path != "" && memoKind != "doc" {
+			sourceURI = fileURI(path)
+			adopt = true
 		}
 		in := kb.IngestInput{
-			Namespace: firstNonEmpty(fm.Namespace, *ns),
-			Content:   body,
-			Context:   firstNonEmpty(fm.Context, *docCtx),
-			Trust:     *trust,
-			Actor:     "cli",
-			Channel:   kb.ChannelCLI,
+			Namespace:    firstNonEmpty(fm.Namespace, *ns),
+			Content:      body,
+			Context:      firstNonEmpty(fm.Context, *docCtx),
+			Trust:        *trust,
+			Actor:        "cli",
+			Channel:      kb.ChannelCLI,
+			AdoptUnnamed: adopt,
 			Source: kb.SourceInput{
-				URI:     firstNonEmpty(fm.SourceURI, *uri),
-				Title:   firstNonEmpty(fm.Title, *title, firstHeading(body), filepath.Base(it.name)),
+				URI:     sourceURI,
+				Title:   firstNonEmpty(fm.Title, *title, firstHeading(body), filepath.Base(name)),
 				Kind:    firstNonEmpty(fm.Kind, *kind),
 				Library: firstNonEmpty(fm.Library, *library),
 				Version: firstNonEmpty(fm.Version, *version),
 				Origin:  firstNonEmpty(fm.Origin, *origin),
+				Tags:    splitCSV(*tags),
 			},
 		}
 		if memoKind == "doc" {
@@ -198,29 +228,121 @@ func runIngest(ctx context.Context, args []string, stdout, stderr io.Writer) err
 		}
 		start := time.Now()
 		res, err := store.Ingest(ctx, in)
-		track(kb.IngestItemFor(it.name, len(body), time.Since(start), res, err))
+		track(kb.IngestItemFor(name, len(body), time.Since(start), res, err))
 		if err != nil {
-			return finish(fmt.Errorf("%s: %w", it.name, err))
+			return err
 		}
+		line := ingestLine{Path: name, URI: res.URI, SourceURI: sourceURI, Revision: res.Revision, Chunks: res.Chunks, Pending: res.Pending}
 		switch {
 		case res.Dedup:
-			dedup++
-			fmt.Fprintf(stdout, "unchanged  %s  %s\n", res.URI, it.name)
+			sum.Unchanged++
+			line.Status = "unchanged"
+			report(line, fmt.Sprintf("unchanged  %s  %s", res.URI, name))
 		default:
-			written++
-			pending += res.Pending
-			fmt.Fprintf(stdout, "revision %d  %s  %s  (%d chunks, %d embedded, %d pending)\n", res.Revision, res.URI, it.name, res.Chunks, res.Embedded, res.Pending)
+			sum.Written++
+			sum.Pending += res.Pending
+			line.Status = "revised"
+			if res.Revision == 1 {
+				line.Status = "new"
+			}
+			report(line, fmt.Sprintf("revision %d  %s  %s  (%d chunks, %d embedded, %d pending)", res.Revision, res.URI, name, res.Chunks, res.Embedded, res.Pending))
+		}
+		return nil
+	}
+	// fail handles a file that could not be read or stored: it ends the run,
+	// or with --keep-going is reported and counted.
+	fail := func(name string, err error) error {
+		if !*keepGoing || ctx.Err() != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		sum.Failed++
+		report(ingestLine{Path: name, Status: "error", Error: err.Error()}, fmt.Sprintf("failed  %s: %v", name, err))
+		return nil
+	}
+
+	if target == "-" {
+		b, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			return finish(err)
+		}
+		if err := one("stdin", "", string(b)); err != nil {
+			return finish(fmt.Errorf("stdin: %w", err))
 		}
 	}
-	fmt.Fprintf(stdout, "%d written, %d unchanged", written, dedup)
-	if skipped > 0 {
-		fmt.Fprintf(stdout, ", %d derived pages skipped", skipped)
+	for _, p := range paths {
+		if *maxBytes > 0 {
+			if info, err := os.Stat(p); err == nil && info.Size() > *maxBytes {
+				sum.Skipped++
+				report(ingestLine{Path: p, Status: "skipped", Reason: fmt.Sprintf("larger than %d bytes", *maxBytes)}, fmt.Sprintf("skipped (larger than %d bytes)  %s", *maxBytes, p))
+				continue
+			}
+		}
+		b, err := os.ReadFile(p)
+		if err == nil {
+			err = one(p, p, string(b))
+		}
+		if err != nil {
+			if err := fail(p, err); err != nil {
+				return finish(err)
+			}
+		}
 	}
-	if pending > 0 {
-		fmt.Fprintf(stdout, ", %d chunk vectors pending (run `memors-mcp backfill`)", pending)
+	if *asJSON {
+		_ = enc.Encode(sum)
+	} else {
+		fmt.Fprintf(stdout, "%d written, %d unchanged", sum.Written, sum.Unchanged)
+		if sum.Pages > 0 {
+			fmt.Fprintf(stdout, ", %d derived pages skipped", sum.Pages)
+		}
+		if sum.Skipped > 0 {
+			fmt.Fprintf(stdout, ", %d skipped", sum.Skipped)
+		}
+		if sum.Failed > 0 {
+			fmt.Fprintf(stdout, ", %d failed", sum.Failed)
+		}
+		if sum.Pending > 0 {
+			fmt.Fprintf(stdout, ", %d chunk vectors pending (run `memors-mcp backfill`)", sum.Pending)
+		}
+		fmt.Fprintln(stdout)
 	}
-	fmt.Fprintln(stdout)
+	if sum.Failed > 0 {
+		return finish(fmt.Errorf("%d of %d files failed", sum.Failed, total))
+	}
 	return finish(nil)
+}
+
+// ingestLine is one file's outcome in `ingest --json` (JSON Lines).
+type ingestLine struct {
+	Path      string `json:"path"`
+	URI       string `json:"uri,omitempty"`        // memo://doc/<id>
+	SourceURI string `json:"source_uri,omitempty"` // what identifies the source
+	Status    string `json:"status"`               // new | revised | unchanged | skipped | error
+	Revision  int    `json:"revision,omitempty"`
+	Chunks    int    `json:"chunks,omitempty"`
+	Pending   int    `json:"pending,omitempty"`
+	Reason    string `json:"reason,omitempty"` // why a file was skipped
+	Error     string `json:"error,omitempty"`
+}
+
+// ingestSummary is the last line of `ingest --json`.
+type ingestSummary struct {
+	Summary   bool `json:"summary"`
+	Written   int  `json:"written"`
+	Unchanged int  `json:"unchanged"`
+	Skipped   int  `json:"skipped"` // empty or too large
+	Pages     int  `json:"derived_pages"`
+	Failed    int  `json:"failed"`
+	Pending   int  `json:"pending"` // chunk vectors left for backfill
+}
+
+// fileURI is the address a file on disk is known by: file:// and its
+// absolute path, so the same file is the same source from any directory.
+func fileURI(path string) string {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		abs = path
+	}
+	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}).String()
 }
 
 // runOutline prints a namespace's outline as an editable file, or replaces
@@ -1311,16 +1433,25 @@ func runForget(ctx context.Context, args []string, stdout, stderr io.Writer) err
 
 func runFacts(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 || args[0] != "ls" {
-		return errors.New("usage: memors-mcp facts ls [--ns <name>] [--as-of YYYY-MM-DD] [--history] [--json]")
+		return errors.New("usage: memors-mcp facts ls [--ns <name>] [--trust agent|user|curated] [--as-of YYYY-MM-DD] [--history] [--limit n] [--offset n] [--evidence] [--json]")
 	}
 	fs := flag.NewFlagSet("facts ls", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	ns := fs.String("ns", "", "namespace")
 	asOf := fs.String("as-of", "", "what was believed on this date")
 	history := fs.Bool("history", false, "include replaced facts")
+	trust := fs.String("trust", "", "only facts at this trust: agent, user or curated")
+	limit := fs.Int("limit", 100, "how many facts to list, newest first")
+	offset := fs.Int("offset", 0, "skip this many facts (paging)")
+	evidence := fs.Bool("evidence", false, "with --json: add the passage each fact gives as evidence")
 	asJSON := fs.Bool("json", false, "print JSON")
 	if _, err := parseInterspersed(fs, args[1:]); err != nil {
 		return err
+	}
+	switch *trust {
+	case "", kb.TrustAgent, kb.TrustUser, kb.TrustCurated:
+	default:
+		return fmt.Errorf("--trust must be agent, user or curated, not %q", *trust)
 	}
 	t, err := parseCLIDate(*asOf)
 	if err != nil {
@@ -1331,14 +1462,21 @@ func runFacts(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		return err
 	}
 	defer closeFn()
-	facts, err := store.ListFacts(ctx, kb.FactFilter{Namespace: *ns, AsOf: t, IncludeHistory: *history})
+	facts, err := store.ListFacts(ctx, kb.FactFilter{Namespace: *ns, AsOf: t, IncludeHistory: *history, Trust: *trust, Limit: *limit, Offset: *offset})
 	if err != nil {
 		return err
 	}
 	if *asJSON {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
-		return enc.Encode(facts)
+		if !*evidence {
+			return enc.Encode(facts)
+		}
+		out := make([]factOut, 0, len(facts))
+		for _, f := range facts {
+			out = append(out, factOut{Fact: f, Evidence: passageOf(ctx, store, f.EvidenceChunkID)})
+		}
+		return enc.Encode(out)
 	}
 	if len(facts) == 0 {
 		fmt.Fprintln(stdout, "(no facts)")
@@ -1365,7 +1503,7 @@ func runFacts(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 
 func runTrust(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: memors-mcp trust ls | promote <uri> --to user|curated | demote <uri> --to agent|user")
+		return errors.New("usage: memors-mcp trust ls | promote <uri>... --to user|curated [--if-trust <trust>] [--json] | demote <uri>... --to agent|user")
 	}
 	sub, rest := args[0], args[1:]
 	switch sub {
@@ -1388,26 +1526,195 @@ func runTrust(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		fs := flag.NewFlagSet("trust "+sub, flag.ContinueOnError)
 		fs.SetOutput(stderr)
 		to := fs.String("to", "", "target trust")
+		ifTrust := fs.String("if-trust", "", "only change records that are at this trust now; others are left alone")
+		asJSON := fs.Bool("json", false, "print one result per address as JSON")
 		positional, err := parseInterspersed(fs, rest)
 		if err != nil {
 			return err
 		}
-		if len(positional) != 1 || *to == "" {
-			return fmt.Errorf("usage: memors-mcp trust %s <uri> --to <trust>", sub)
+		if len(positional) == 0 || *to == "" {
+			return fmt.Errorf("usage: memors-mcp trust %s <uri>... --to <trust> [--if-trust <trust>] [--json]", sub)
 		}
 		store, closeFn, err := openStore(ctx, stderr, kb.Options{NoCreate: true}, nil)
 		if err != nil {
 			return err
 		}
 		defer closeFn()
-		if err := store.SetTrust(ctx, positional[0], *to, "cli", kb.ChannelCLI); err != nil {
-			return err
+		// Each address is its own change: one that fails does not stop the
+		// others, and the command fails at the end if any did.
+		results := make([]trustResult, 0, len(positional))
+		failed := 0
+		for _, uri := range positional {
+			r := trustResult{URI: uri, To: *to}
+			from, err := store.TrustOf(ctx, uri)
+			r.From = from
+			switch {
+			case err != nil:
+			case *ifTrust != "" && from != *ifTrust:
+				r.Skipped = fmt.Sprintf("trust is %s, not %s", from, *ifTrust)
+			default:
+				if err = store.SetTrust(ctx, uri, *to, "cli", kb.ChannelCLI); err == nil {
+					r.Applied = true
+				}
+			}
+			if err != nil {
+				r.Error = err.Error()
+				failed++
+			}
+			results = append(results, r)
+			if *asJSON {
+				continue
+			}
+			switch {
+			case r.Error != "":
+				fmt.Fprintf(stderr, "%s: %s\n", uri, r.Error)
+			case r.Skipped != "":
+				fmt.Fprintf(stdout, "%s: left alone (%s)\n", uri, r.Skipped)
+			default:
+				fmt.Fprintf(stdout, "%s: trust is now %s (audited, channel cli)\n", uri, *to)
+			}
 		}
-		fmt.Fprintf(stdout, "%s: trust is now %s (audited, channel cli)\n", positional[0], *to)
+		if *asJSON {
+			enc := json.NewEncoder(stdout)
+			enc.SetIndent("", "  ")
+			if err := enc.Encode(results); err != nil {
+				return err
+			}
+		}
+		if failed == 1 && len(positional) == 1 {
+			return errors.New(results[0].Error)
+		}
+		if failed > 0 {
+			return fmt.Errorf("%d of %d addresses failed", failed, len(positional))
+		}
 		return nil
 	default:
 		return fmt.Errorf("unknown trust subcommand %q", sub)
 	}
+}
+
+// trustResult is one address's outcome in `trust promote --json`.
+type trustResult struct {
+	URI     string `json:"uri"`
+	From    string `json:"from,omitempty"`
+	To      string `json:"to"`
+	Applied bool   `json:"applied"`
+	Skipped string `json:"skipped,omitempty"` // why --if-trust left it alone
+	Error   string `json:"error,omitempty"`
+}
+
+// passageOut is a passage shown next to what cites it.
+type passageOut struct {
+	URI      string `json:"uri"`
+	Document string `json:"document"` // memo://doc/<id>
+	Title    string `json:"title"`
+	Section  string `json:"section,omitempty"`
+	Text     string `json:"text"`
+}
+
+// factOut is a fact with the passage it gives as evidence.
+type factOut struct {
+	kb.Fact
+	Evidence *passageOut `json:"evidence,omitempty"`
+}
+
+// passageOf reads a fact's evidence passage; nil when it has none or the
+// passage is gone.
+func passageOf(ctx context.Context, store *kb.Store, chunkID *int64) *passageOut {
+	if chunkID == nil {
+		return nil
+	}
+	c, err := store.ReadChunk(ctx, *chunkID)
+	if err != nil {
+		return nil
+	}
+	return &passageOut{URI: c.URI, Document: c.DocumentURI, Title: c.Prov.Title, Section: c.SectionPath, Text: c.Text}
+}
+
+// tidyNamespace is what is left to tidy in one namespace.
+type tidyNamespace struct {
+	Namespace string         `json:"namespace"`
+	Open      map[string]int `json:"open"`     // open work items by kind, as last scanned
+	Findings  map[string]int `json:"findings"` // lint findings by kind
+	Facts     map[string]int `json:"facts"`    // live facts by trust
+}
+
+// runTidy summarises, per namespace, what there is to tidy: open work
+// items, lint findings and facts by trust. It changes nothing; the work
+// items are those the last `compact` scan left.
+func runTidy(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("tidy", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	ns := fs.String("ns", "", "namespace (default: all)")
+	asJSON := fs.Bool("json", false, "print JSON")
+	if _, err := parseInterspersed(fs, args); err != nil {
+		return err
+	}
+	store, closeFn, err := openStore(ctx, stderr, kb.Options{ReadOnly: true}, nil)
+	if err != nil {
+		return err
+	}
+	defer closeFn()
+	namespaces := []string{*ns}
+	if *ns == "" {
+		if namespaces, err = store.Namespaces(ctx); err != nil {
+			return err
+		}
+	}
+	out := []tidyNamespace{}
+	for _, n := range namespaces {
+		row := tidyNamespace{Namespace: n, Open: map[string]int{}, Findings: map[string]int{}}
+		items, err := store.ListWorkItems(ctx, n, "", "open", 0)
+		if err != nil {
+			return err
+		}
+		for _, w := range items {
+			if w.Kind != compact.KindQuestion {
+				row.Open[w.Kind]++
+			}
+		}
+		findings, err := compact.Lint(ctx, store, n, time.Now())
+		if err != nil {
+			return err
+		}
+		for _, f := range findings {
+			row.Findings[f.Kind]++
+		}
+		if row.Facts, err = store.FactTrustCounts(ctx, n); err != nil {
+			return err
+		}
+		out = append(out, row)
+	}
+	if *asJSON {
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(map[string]any{"namespaces": out})
+	}
+	if len(out) == 0 {
+		fmt.Fprintln(stdout, "(no namespaces)")
+		return nil
+	}
+	for _, row := range out {
+		fmt.Fprintf(stdout, "%s\n  open items: %s\n  lint:       %s\n  facts:      %s\n", row.Namespace, countsLine(row.Open), countsLine(row.Findings), countsLine(row.Facts))
+	}
+	return nil
+}
+
+// countsLine prints a count per name, names in order.
+func countsLine(m map[string]int) string {
+	if len(m) == 0 {
+		return "none"
+	}
+	names := make([]string, 0, len(m))
+	for k := range m {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	parts := make([]string, 0, len(names))
+	for _, k := range names {
+		parts = append(parts, fmt.Sprintf("%d %s", m[k], k))
+	}
+	return strings.Join(parts, ", ")
 }
 
 func parseCLIDate(s string) (*time.Time, error) {
@@ -1578,6 +1885,8 @@ func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) er
 	kinds := fs.String("kinds", "", "comma-separated: page,stale,conflict,merge,duplicate,outline,topic,overview (default: all)")
 	lint := fs.Bool("lint", false, "also print lint findings")
 	asJSON := fs.Bool("json", false, "print JSON")
+	noScan := fs.Bool("no-scan", false, "list the open items as they are, without scanning for new ones (changes nothing)")
+	evidence := fs.Bool("evidence", false, "with --json: add the passages that back the facts of conflict items")
 	executor := fs.String("executor", "", "write page, chapter and overview items with a model: ollama (MEMORS_OLLAMA_URL, MEMORS_OLLAMA_MODEL) openai, any OpenAI-compatible server (MEMORS_OPENAI_URL, MEMORS_OPENAI_MODEL, MEMORS_OPENAI_API_KEY), claude, the Claude API (ANTHROPIC_API_KEY, MEMORS_CLAUDE_MODEL), or claude-foundry, Claude on Microsoft Foundry (ANTHROPIC_FOUNDRY_API_KEY, ANTHROPIC_FOUNDRY_RESOURCE, MEMORS_CLAUDE_MODEL)")
 	model := fs.String("model", "", "with --executor: the model to write with (on claude-foundry the deployment name); overrides MEMORS_OLLAMA_MODEL, MEMORS_OPENAI_MODEL or MEMORS_CLAUDE_MODEL")
 	apply := fs.Bool("apply", false, "with --executor: submit the pages instead of a dry run, then go on to the chapters and the overview they unlock")
@@ -1588,14 +1897,18 @@ func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) er
 	if *model != "" && *executor == "" {
 		return errors.New("--model needs --executor: it names the model the executor writes with")
 	}
-	store, closeFn, err := openStore(ctx, stderr, kb.Options{}, nil)
+	if *noScan && *executor != "" {
+		return errors.New("--no-scan only lists: it cannot be combined with --executor")
+	}
+	store, closeFn, err := openStore(ctx, stderr, kb.Options{ReadOnly: *noScan, NoCreate: *noScan}, nil)
 	if err != nil {
 		return err
 	}
 	defer closeFn()
-	var kindList []string
-	if *kinds != "" {
-		kindList = strings.Split(*kinds, ",")
+	kindList := splitCSV(*kinds)
+	wanted := map[string]bool{}
+	for _, k := range kindList {
+		wanted[k] = true
 	}
 	namespaces := []string{*ns}
 	if *ns == "" {
@@ -1608,8 +1921,10 @@ func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) er
 	scan := func() error {
 		items = nil
 		for _, n := range namespaces {
-			if _, err := compact.Generate(ctx, store, n, kindList); err != nil {
-				return err
+			if !*noScan {
+				if _, err := compact.Generate(ctx, store, n, kindList); err != nil {
+					return err
+				}
 			}
 			list, err := store.ListWorkItems(ctx, n, "", "open", 0)
 			if err != nil {
@@ -1617,7 +1932,7 @@ func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) er
 			}
 			for _, w := range list {
 				// Questions have their own listing (memors-mcp questions).
-				if w.Kind != compact.KindQuestion {
+				if w.Kind != compact.KindQuestion && (len(wanted) == 0 || wanted[w.Kind]) {
 					items = append(items, w)
 				}
 			}
@@ -1722,7 +2037,26 @@ func runCompact(ctx context.Context, args []string, stdout, stderr io.Writer) er
 	if *asJSON {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
-		return enc.Encode(map[string]any{"items": items, "findings": findings})
+		out := map[string]any{"items": items, "findings": findings}
+		if *evidence {
+			passages := map[string]passageOut{}
+			for _, w := range items {
+				if w.Kind != compact.KindConflict {
+					continue
+				}
+				var p compact.ConflictPayload
+				if err := json.Unmarshal(w.Payload, &p); err != nil {
+					continue
+				}
+				for _, f := range []kb.Fact{p.A, p.B} {
+					if ev := passageOf(ctx, store, f.EvidenceChunkID); ev != nil {
+						passages[f.EvidenceURI] = *ev
+					}
+				}
+			}
+			out["evidence"] = passages
+		}
+		return enc.Encode(out)
 	}
 	if len(items) == 0 {
 		fmt.Fprintln(stdout, "no open work items")
@@ -1788,12 +2122,13 @@ func runSubmit(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	answer := fs.String("answer", "", "question items: comma-separated memo:// addresses that now hold the answer")
 	skip := fs.Bool("skip", false, "close the item without doing anything")
 	dry := fs.Bool("dry-run", false, "show the diff and checks without writing")
+	asJSON := fs.Bool("json", false, "print the report as JSON")
 	positional, err := parseInterspersed(fs, args)
 	if err != nil {
 		return err
 	}
 	if len(positional) != 1 {
-		return errors.New("usage: memors-mcp submit <item-id> [--content-file f.md --title t | --outline-file o.md | --keep <memo://fact/..> | --accept | --reject | --answer <memo://..>[,..] | --skip] [--reason ..] [--dry-run]")
+		return errors.New("usage: memors-mcp submit <item-id> [--content-file f.md --title t | --outline-file o.md | --keep <memo://fact/..> | --accept | --reject | --answer <memo://..>[,..] | --skip] [--reason ..] [--dry-run] [--json]")
 	}
 	res := compact.Result{Title: *title, Keep: *keep, Reason: *reason, Answer: splitCSV(*answer), Skip: *skip}
 	if *contentFile != "" {
@@ -1837,6 +2172,11 @@ func runSubmit(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	rep, err := compact.Submit(ctx, store, positional[0], res, *dry, "cli", kb.ChannelCLI)
 	if err != nil {
 		return err
+	}
+	if *asJSON {
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(rep)
 	}
 	printReport(stdout, rep)
 	return nil

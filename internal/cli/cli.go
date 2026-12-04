@@ -162,6 +162,8 @@ func Main(ctx context.Context, version string, args []string, stdout, stderr io.
 		err = runExpert(ctx, rest, stdout, stderr)
 	case "lint":
 		err = runLint(ctx, rest, stdout, stderr)
+	case "tidy":
+		err = runTidy(ctx, rest, stdout, stderr)
 	case "pages":
 		err = runPages(ctx, rest, stdout, stderr)
 	case "ui":
@@ -198,18 +200,20 @@ Usage:
   memors-mcp ingest <file|dir|->     add documents to the knowledge base
       --ns <name> --kind doc|note|code|conversation --uri <u> --title <t>
       --library <l> --version <v> --trust user|curated --context <text> --embed=false
+      --tags a,b --ext md,txt --keep-going --max-bytes <n> --json
+                                   a file is known by its path: ingesting it again revises it
   memors-mcp search "<q>" [--mode --ns --library --version --kind --limit --format table|json|md --explain]
   memors-mcp explain "<q>" [<memo://...>]   ranking table for every hit, or the full why for one
   memors-mcp log tail|calls|show <id>|replay|prune   inspect the opt-in query and call logs
   memors-mcp remember "<fact>" [--ns --about a,b --valid-from --valid-to --supersedes <memo://fact/..> --evidence <memo://chunk/n> --trust user|curated]
   memors-mcp forget <memo://doc/..|memo://fact/..> --reason "<why>" [--redact]
-  memors-mcp facts ls [--ns --as-of YYYY-MM-DD --history --json]
-  memors-mcp trust ls | promote <uri> --to user|curated | demote <uri> --to agent|user
+  memors-mcp facts ls [--ns --trust agent|user|curated --as-of YYYY-MM-DD --history --limit n --offset n --evidence --json]
+  memors-mcp trust ls | promote <uri>... --to user|curated [--if-trust agent --json] | demote <uri>... --to agent|user
   memors-mcp explore <name> [--ns --hops 1|2 --as-of --json]   walk the graph index from one entity
   memors-mcp graph merges [--state] | merge <id> | reject <id> | rebuild [--ns]   review near-duplicate names; re-extract mentions
-  memors-mcp compact [--ns --kinds page,stale,conflict,merge,duplicate,outline,topic,overview --lint --json] [--executor ollama|openai|claude|claude-foundry --model <name> --apply]
+  memors-mcp compact [--ns --kinds page,stale,conflict,merge,duplicate,outline,topic,overview --lint --no-scan --json --evidence] [--executor ollama|openai|claude|claude-foundry --model <name> --apply]
                                    propose compaction work (pages, the book's outline, chapters and overview, conflicts, merges, duplicates)
-  memors-mcp submit <item-id> [--content-file f.md --title t | --outline-file o.md | --keep <memo://fact/..> | --accept|--reject | --answer <memo://..>[,..] | --skip] [--reason ..] [--dry-run]
+  memors-mcp submit <item-id> [--content-file f.md --title t | --outline-file o.md | --keep <memo://fact/..> | --accept|--reject | --answer <memo://..>[,..] | --skip] [--reason ..] [--dry-run] [--json]
   memors-mcp inquire "<question>" [--ns --context <why> --library --version --about a,b --tried "q1,q2" --reopen]
                                    record that something is missing from the knowledge base
   memors-mcp questions [--ns --state open|done|skipped|all --for <client name> --json]
@@ -217,6 +221,7 @@ Usage:
   memors-mcp expert add --ns <name> --actor <client name> [--library <l> --sources "<text>"] | ls [--ns --json] | remove --ns <name> --actor <client name> [--library <l>]
                                    the clients that are told about open questions (routing, not a permission)
   memors-mcp lint [--ns --json]      contradictions, orphan entities, missing or stale pages, expired facts, holes in the book
+  memors-mcp tidy [--ns --json]      what is left to tidy per namespace: open work items, lint findings, facts by trust
   memors-mcp pages ls [--ns --stale --json]   list curated pages
   memors-mcp outline show [--ns] | apply <file|-> [--ns --dry-run]
                                    print or replace the book's outline: chapters and what each covers

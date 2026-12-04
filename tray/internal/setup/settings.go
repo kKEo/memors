@@ -67,6 +67,25 @@ type settingsData struct {
 	AskBudget       string
 	AskInstructions string
 	AskEnv          string
+
+	// The Tidy section.
+	TidyModel        string
+	TidyDefaultModel string
+	TidyEffort       string
+	TidyTurns        string
+	TidyTimeout      string
+	TidyRounds       string
+	TidyBudget       string
+	TidyInstructions string
+	TidyFolders      []folderRow
+	TidyKBs          []string  // the knowledge bases a folder can belong in
+	TidyNew          folderRow // the row that adds a folder, as far as it is filled in
+	TidyPick         bool      // the system's folder panel can be offered
+}
+
+// folderRow is one folder in the settings table.
+type folderRow struct {
+	KB, Path, Namespace, Tags string
 }
 
 // choice is one option of a select.
@@ -88,6 +107,7 @@ var settingsTabs = []choice{
 	{"general", "General"},
 	{"servers", "Servers"},
 	{"ask", "Ask"},
+	{"tidy", "Tidy"},
 }
 
 // settingsTab is tab when it names a tab, else the first one.
@@ -184,6 +204,9 @@ func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request) {
 		d.Env = r.PostForm.Get("env")
 		d.ClaudePath, d.AskEnv = r.PostForm.Get("claude_path"), r.PostForm.Get("ask_env")
 		d.AskTurns, d.AskTimeout, d.AskBudget = r.PostForm.Get("ask_max_turns"), r.PostForm.Get("ask_timeout"), r.PostForm.Get("ask_budget")
+		d.TidyTurns, d.TidyTimeout = r.PostForm.Get("tidy_max_turns"), r.PostForm.Get("tidy_timeout")
+		d.TidyRounds, d.TidyBudget = r.PostForm.Get("tidy_rounds"), r.PostForm.Get("tidy_budget")
+		d.TidyFolders = folderRows(r.PostForm) // as typed, also the row that is wrong
 		w.WriteHeader(http.StatusUnprocessableEntity)
 		s.render(w, "settings.html", page{Title: "Settings", Data: d})
 		return
@@ -216,6 +239,58 @@ func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request) {
 	s.d.Notify(Event{Kind: ConfigSaved})
 	q.Set("saved", "1")
 	http.Redirect(w, r, "/settings?"+q.Encode(), http.StatusSeeOther)
+}
+
+// chooseFolder asks for a folder with the system's panel and gives the
+// settings form back as it was posted, with the folder in the row that
+// adds one. Nothing is saved: the form still has to be.
+func (s *Server) chooseFolder(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad form", http.StatusBadRequest)
+		return
+	}
+	f := r.PostForm
+	cur, rev, _ := s.loadConfig()
+	next, _ := s.fromForm(f, cur) // what is wrong with it is said when it is saved
+	d := s.settingsFrom(r.Context(), next)
+	d.Rev, d.Back, d.Tab = f.Get("rev"), s.backTo(f.Get("back")), "tidy"
+	if d.Rev == "" {
+		d.Rev = rev
+	}
+	d.MemorsMode, d.MemorsPath, d.Env = f.Get("memors_mode"), f.Get("memors_path"), f.Get("env")
+	if d.MemorsMode == "" {
+		d.MemorsMode = "auto"
+	}
+	d.ClaudePath, d.AskEnv = f.Get("claude_path"), f.Get("ask_env")
+	d.AskTurns, d.AskTimeout, d.AskBudget = f.Get("ask_max_turns"), f.Get("ask_timeout"), f.Get("ask_budget")
+	d.TidyTurns, d.TidyTimeout, d.TidyRounds, d.TidyBudget = f.Get("tidy_max_turns"), f.Get("tidy_timeout"), f.Get("tidy_rounds"), f.Get("tidy_budget")
+	// The rows that are kept, as typed; the adding row is filled in below.
+	n, _ := strconv.Atoi(f.Get("tidy_folders"))
+	n = min(max(n, 0), maxFolderRows-1)
+	d.TidyFolders = nil
+	for i := range n {
+		if f.Get(fmt.Sprintf("tf_remove_%d", i)) == "on" {
+			continue
+		}
+		if row := folderRowAt(f, i); row.Path != "" {
+			d.TidyFolders = append(d.TidyFolders, row)
+		}
+	}
+	d.TidyNew = folderRowAt(f, n)
+	if s.d.PickFolder == nil {
+		d.Notice = "Type the folder's path in the last row."
+	} else if path, ok := s.d.PickFolder("Choose a folder of documents and notes for a knowledge base"); ok {
+		d.TidyNew.Path = path
+		d.Notice = "Folder chosen: " + tilde(path) + ". Save to add it."
+	}
+	s.render(w, "settings.html", page{Title: "Settings", Data: d})
+}
+
+// folderRowAt reads row i of the folder table as it was typed.
+func folderRowAt(f url.Values, i int) folderRow {
+	return folderRow{KB: strings.TrimSpace(f.Get(fmt.Sprintf("tf_kb_%d", i))), Path: strings.TrimSpace(f.Get(fmt.Sprintf("tf_path_%d", i))),
+		Namespace: strings.TrimSpace(f.Get(fmt.Sprintf("tf_ns_%d", i))), Tags: strings.TrimSpace(f.Get(fmt.Sprintf("tf_tags_%d", i)))}
 }
 
 // backTo is server when it names a running server with an Ask window,
@@ -266,6 +341,11 @@ func (s *Server) fromForm(f url.Values, cur *config.Config) (*config.Config, []s
 	errs = append(errs, askErrs...)
 	if !a.IsZero() {
 		next.Ask = &a
+	}
+	t, tidyErrs := tidyFromForm(f)
+	errs = append(errs, tidyErrs...)
+	if !t.IsZero() {
+		next.Tidy = &t
 	}
 
 	env, envErrs := parseEnv(f.Get("env"))
@@ -342,6 +422,100 @@ func askFromForm(f url.Values) (config.Ask, []string) {
 	return a, errs
 }
 
+// maxFolderRows bounds the folder rows read back from a posted form.
+const maxFolderRows = config.MaxTidyFolders + 1
+
+// folderRows reads the folder table as it was typed: the rows kept, then
+// the row that adds one, when it names a path.
+func folderRows(f url.Values) []folderRow {
+	var rows []folderRow
+	n, _ := strconv.Atoi(f.Get("tidy_folders"))
+	for i := range min(max(n, 0)+1, maxFolderRows) { // the row after the last adds a folder
+		row := folderRowAt(f, i)
+		if row.Path == "" || f.Get(fmt.Sprintf("tf_remove_%d", i)) == "on" {
+			continue
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+// tidyFromForm reads the Tidy section: how Claude Code tidies, and the
+// folders of the person's own documents. A limit typed as its default is
+// left out of tray.json. A folder must be there: one that is not is most
+// likely a typing mistake, and would only fail later.
+func tidyFromForm(f url.Values) (config.Tidy, []string) {
+	var errs []string
+	t := config.Tidy{
+		Model:        strings.TrimSpace(f.Get("tidy_model")),
+		Effort:       strings.TrimSpace(f.Get("tidy_effort")),
+		Instructions: strings.TrimSpace(strings.ReplaceAll(f.Get("tidy_instructions"), "\r\n", "\n")),
+	}
+	number := func(field, what string, def int) int {
+		v := strings.TrimSpace(f.Get(field))
+		if v == "" {
+			return 0
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			errs = append(errs, "Tidy, "+what+": "+strconv.Quote(v)+" is not a whole number")
+			return 0
+		}
+		if n == def {
+			return 0
+		}
+		if n == 0 {
+			return -1 // out of range, for Validate to say so
+		}
+		return n
+	}
+	t.MaxTurns = number("tidy_max_turns", "steps per round", config.DefaultTidyTurns)
+	t.TimeoutSeconds = number("tidy_timeout", "time limit", config.DefaultTidyTimeout)
+	t.Rounds = number("tidy_rounds", "rounds per run", config.DefaultTidyRounds)
+	if v := strings.TrimPrefix(strings.TrimSpace(f.Get("tidy_budget")), "$"); v != "" {
+		n, err := strconv.ParseFloat(v, 64)
+		switch {
+		case err != nil || n != n:
+			errs = append(errs, "Tidy, cost limit: "+strconv.Quote(v)+" is not an amount in US dollars")
+		case n == 0:
+			errs = append(errs, "Tidy, cost limit: a run always has a limit; leave the field empty for the default")
+		case n != config.DefaultTidyBudget:
+			t.MaxBudgetUSD = n
+		}
+	}
+	for _, row := range folderRows(f) {
+		path := filepath.Clean(expandHome(row.Path))
+		folder := config.Folder{KB: row.KB, Path: path, Tags: splitList(row.Tags)}
+		if row.Namespace != "default" {
+			folder.Namespace = row.Namespace
+		}
+		switch info, err := os.Stat(path); {
+		case !filepath.IsAbs(path):
+			// Validate says what a full path is.
+		case err != nil:
+			errs = append(errs, "Tidy, folder "+row.Path+": there is no such folder")
+		case !info.IsDir():
+			errs = append(errs, "Tidy, folder "+row.Path+": that is a file, not a folder")
+		}
+		if row.KB == "" {
+			errs = append(errs, "Tidy, folder "+row.Path+": choose the knowledge base it belongs in")
+		}
+		t.Folders = append(t.Folders, folder)
+	}
+	return t, errs
+}
+
+// splitList reads a list typed with commas or spaces between its items.
+func splitList(text string) []string {
+	var out []string
+	for _, item := range strings.FieldsFunc(text, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' }) {
+		if !slices.Contains(out, item) {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
 // settingsFrom fills the form from a configuration.
 func (s *Server) settingsFrom(ctx context.Context, cfg *config.Config) settingsData {
 	d := settingsData{
@@ -410,6 +584,27 @@ func (s *Server) settingsFrom(ctx context.Context, cfg *config.Config) settingsD
 	}
 	slices.Sort(lines)
 	d.AskEnv = strings.Join(lines, "\n")
+
+	t := cfg.TidySettings()
+	d.TidyModel, d.TidyDefaultModel, d.TidyEffort = t.Model, config.DefaultTidyModel, t.Effort
+	d.TidyTurns, d.TidyTimeout, d.TidyRounds = strconv.Itoa(t.Turns()), strconv.Itoa(t.Timeout()), strconv.Itoa(t.MaxRounds())
+	d.TidyBudget = strconv.FormatFloat(t.Budget(), 'f', -1, 64)
+	d.TidyInstructions = t.Instructions
+	for _, f := range t.Folders {
+		d.TidyFolders = append(d.TidyFolders, folderRow{KB: f.KB, Path: f.Path, Namespace: f.NS(), Tags: strings.Join(f.Tags, ", ")})
+	}
+	for _, srv := range cfg.Servers {
+		d.TidyKBs = append(d.TidyKBs, srv.KB)
+	}
+	if kbs, err := home.KBs(s.d.Home); err == nil {
+		d.TidyKBs = append(d.TidyKBs, kbs...)
+	}
+	for _, f := range t.Folders {
+		d.TidyKBs = append(d.TidyKBs, f.KB)
+	}
+	slices.Sort(d.TidyKBs)
+	d.TidyKBs = slices.Compact(d.TidyKBs)
+	d.TidyPick = s.d.PickFolder != nil
 	return d
 }
 

@@ -35,6 +35,18 @@ const KindSummary = "summary"
 // did not run for it.
 const KindCarried = "carried"
 
+// KindCompact and KindLearn mark an entry that is one round of a Tidy run:
+// Claude Code writing pages (compact), or notes and facts from documents
+// (learn). Its Conversation is the run, and Question says what the round
+// was. They are in the record for what they cost; they are no conversation.
+const (
+	KindCompact = "compact"
+	KindLearn   = "learn"
+)
+
+// Tidy reports whether the entry is a round of a Tidy run.
+func (e Entry) Tidy() bool { return e.Kind == KindCompact || e.Kind == KindLearn }
+
 // Entry is one question and what came of it.
 type Entry struct {
 	ID   string    `json:"id"`
@@ -274,7 +286,7 @@ func Conversations(entries []Entry) []Conversation {
 	byID := map[string]*Conversation{}
 	legacy := map[string]*Conversation{} // the open guessed one, by server
 	for _, e := range entries {
-		if replaced[e.ID] {
+		if replaced[e.ID] || e.Tidy() {
 			continue
 		}
 		var c *Conversation

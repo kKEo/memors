@@ -12,6 +12,7 @@
 | `$MEMORS_HOME/run/` | First `serve --http` | `0700` | Run files of the HTTP servers running now |
 | `$MEMORS_HOME/tray.json`, `tray.lock`, `logs/` | MemoRS Tray (macOS app), if you use it | `0600` / `0700` | Its settings, its single-instance lock, and the logs of the servers it starts; see [MemoRS Tray](../install/tray.md) |
 | `$MEMORS_HOME/ask-log.jsonl` | MemoRS Tray, once a question is asked with **Ask the Knowledge Base…** | `0600` | The questions asked, their answers and what they cost; see [MemoRS Tray](../install/tray.md) |
+| `$MEMORS_HOME/tidy/<kb>.json` | MemoRS Tray, once a folder is stored with **Tidy Up the Knowledge Base…** | `0600` | Which files were stored from the user's folders, and which Claude has read; see [MemoRS Tray](../install/tray.md) |
 | `$MEMORS_HOME/run/serve-<pid>.json` | `serve --http`, while it serves | `0600` | Where and how to reach that server: URL, bound address, auth mode, token file path (never the token), knowledge base, version, instance id. Removed when the server stops; a server killed with `SIGKILL` leaves it behind, and MemoRS Tray deletes it once the process is gone |
 | `~/.cache/memors-mcp/models/<org>_<model>/` | First use of a model | `0755` | Model files from Hugging Face |
 | `~/.cache/memors-mcp/models/<org>_<model>.ok` | Completed download | — | Marker; without it the download is redone |

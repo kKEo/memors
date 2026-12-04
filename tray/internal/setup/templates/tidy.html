@@ -1,0 +1,299 @@
+{{define "tidy_gone.html"}}{{template "head" .}}
+<h1>This server is not running</h1>
+<p class="lede">Start it from the menu bar, then choose <b>Tidy Up the Knowledge Base…</b> in its menu again.</p>
+<div class="actions"><span class="muted">Close this tab (⌘W) when you are done.</span></div>
+{{template "foot" .}}{{end}}
+
+{{/* tidy_nav is the link bar of every Tidy page: the sections, and the
+namespace the page shows when the knowledge base has more than one. */}}
+{{define "tidy_nav"}}
+<nav class="sections">
+{{- range .Sections}}<a href="{{$.Href .}}"{{if eq .ID $.Section}} class="current" aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+{{- if gt (len .Namespaces) 1}}
+<form method="get" action="{{.Path}}" class="ns"><input type="hidden" name="server" value="{{.Server}}">
+<label>Namespace <select name="ns" data-nav>{{range .Namespaces}}<option value="{{.}}"{{if eq . $.NS}} selected{{end}}>{{.}}</option>{{end}}</select></label><button data-nav>Show</button></form>
+{{- end}}
+</nav>
+{{- if .ReadOnly}}<div class="banner warn">{{.ReadOnly}}</div>{{end}}
+{{end}}
+
+{{define "tidy.html"}}{{template "head" .}}{{with .Data}}
+<h1>Tidy <b>{{.Nav.KB}}</b></h1>
+<p class="lede">What is left to do in this knowledge base. A model writes the pages; contradictions, merges and what you vouch for stay your decisions.</p>
+{{template "tidy_nav" .Nav}}
+{{- if .Problem}}<div class="banner err">{{.Problem}}</div>
+{{- else}}
+{{- if .ScanErr}}<div class="banner err">The scan did not finish: {{.ScanErr}}</div>
+{{- else if .Scanned}}<div class="banner ok">Looked for new work.</div>{{end}}
+{{- if and .Rows .Clean}}<div class="banner ok">Nothing is left to tidy.</div>{{end}}
+{{- with .Last}}
+{{- if .Live}}<div class="banner warn">{{.What}} now. <a href="{{.Link}}">Follow it</a></div>
+{{- else}}<p class="lastrun muted">Last run: {{.What}}, {{ago .When}} · {{.Rounds}} round{{if ne .Rounds 1}}s{{end}}{{if .Cost}} · {{.Cost}}{{end}} · <a href="{{.Link}}">open</a></p>{{end}}
+{{- end}}
+<section class="group"><h2>What is left</h2>
+{{- if .Rows}}
+<table class="totals">
+<tr><th>Namespace</th><th class="n">Pages to write</th><th class="n">Decisions</th><th class="n">Facts to review</th><th class="n">Lint findings</th></tr>
+{{- range .Rows}}
+<tr><td><span class="kb">{{.Namespace}}</span>{{if .Detail}}<div class="hint">{{.Detail}}</div>{{end}}</td>
+<td class="n">{{if .ToWrite}}<a href="{{tidyLink "/tidy/compact" $.Data.Nav.Server .Namespace}}">{{.ToWrite}}</a>{{else}}<span class="muted">0</span>{{end}}</td>
+<td class="n">{{if .ToDecide}}<a href="{{tidyLink "/tidy/decisions" $.Data.Nav.Server .Namespace}}">{{.ToDecide}}</a>{{else}}<span class="muted">0</span>{{end}}</td>
+<td class="n">{{if .AgentFacts}}<a href="{{tidyLink "/tidy/promote" $.Data.Nav.Server .Namespace}}">{{.AgentFacts}}</a>{{else}}<span class="muted">0</span>{{end}}</td>
+<td class="n">{{if .Findings}}{{.Findings}}{{else}}<span class="muted">0</span>{{end}}</td></tr>
+{{- end}}
+</table>
+{{- else}}
+<div class="row"><span class="muted">This knowledge base is empty.</span></div>
+{{- end}}
+<div class="row"><div class="hint">Pages to write and decisions are counted as the last scan left them. Lint findings are counted now.</div>
+<form method="post" action="/tidy/scan"><input type="hidden" name="server" value="{{.Nav.Server}}"><input type="hidden" name="ns" value="{{.Nav.NS}}"><button{{if not .CanScan}} disabled{{end}}>Look for new work</button></form></div>
+</section>
+
+<section class="group"><h2>What you can do</h2>
+<div class="row"><div><div class="label">Compact</div><div class="hint">Claude Code writes the missing and stale pages, the book's outline, chapters and overview, a few at a time, within a budget.</div></div><a class="button" href="{{tidyLink "/tidy/compact" .Nav.Server .Nav.NS}}">Open</a></div>
+<div class="row"><div><div class="label">Decisions</div><div class="hint">Facts that contradict each other, names that may be one thing, and passages stored twice. You choose; nothing is decided for you.</div></div><a class="button" href="{{tidyLink "/tidy/decisions" .Nav.Server .Nav.NS}}">Open</a></div>
+<div class="row"><div><div class="label">Documents</div><div class="hint">{{if .Folders}}{{.Folders}} folder{{if ne .Folders 1}}s{{end}} of your own documents and notes belong{{if eq .Folders 1}}s{{end}} in this knowledge base.{{else}}No folder of your own documents and notes is set up for this knowledge base yet.{{end}}</div></div><a class="button" href="{{tidyLink "/tidy/documents" .Nav.Server .Nav.NS}}">Open</a></div>
+<div class="row"><div><div class="label">Promote</div><div class="hint">Facts an agent recorded, with the passage each one cites. The ones you vouch for become yours.</div></div><a class="button" href="{{tidyLink "/tidy/promote" .Nav.Server .Nav.NS}}">Open</a></div>
+</section>
+{{- end}}
+<div class="actions"><span class="muted">Close this tab (⌘W) when you are done.</span><a class="button" href="{{.Settings}}">Tidy settings…</a></div>
+{{end}}{{template "foot" .}}{{end}}
+
+{{/* tidy_run_live opens the log of a run that is on: the Stop button, then
+the list its steps are appended to as they happen. tidy_run_done closes the
+log, or stands alone for a run that is over, and says how it ended. Both
+get the run (.Run), the page's link bar (.Nav) and which page it is (.From). */}}
+{{define "tidy_run_live"}}
+<section class="group run"><h2>{{if eq .Run.Kind "learn"}}Storing and reading your documents{{else if eq .Run.Kind "store"}}Storing your documents{{else}}Compacting · {{.Run.NS}}{{end}}</h2>
+<div class="row"><span class="thinking"><span class="dot"></span> {{if eq .Run.Kind "store"}}Storing files.{{else}}Claude Code is working.{{end}} Closing this window does not stop it.</span>
+<form method="post" action="/tidy/stop"><input type="hidden" name="server" value="{{.Nav.Server}}"><input type="hidden" name="ns" value="{{.Nav.NS}}"><input type="hidden" name="from" value="{{.From}}"><button>Stop</button></form></div>
+<div class="runlog"><div class="work">
+<div class="step"><span>Starting{{if ne .Run.Kind "store"}} · model <b class="what">{{.Run.Model}}</b> · budget <b class="what">{{.Run.Budget}}</b>{{end}}</span></div>
+{{end}}
+
+{{define "tidy_run_done"}}
+{{- if .Run.Err}}<div class="banner err"><b>The run did not finish.</b> {{.Run.Err}}</div>
+{{- else if .Run.Stopped}}<div class="banner warn">{{.Run.Reason}}</div>
+{{- else}}<div class="banner ok">{{.Run.Reason}}</div>{{end}}
+<section class="group"><h2>Last run{{if .Run.NS}} · {{.Run.NS}}{{end}}</h2>
+<dl class="kv">
+<dt>Started</dt><dd>{{ago .Run.Started}}{{if .Run.Took}}, took {{.Run.Took}}{{end}}</dd>
+<dt>Done</dt><dd>{{.Run.Did}}{{if .Run.Left}} · {{.Run.Left}} left{{end}}</dd>
+{{- if ne .Run.Kind "store"}}
+<dt>Rounds</dt><dd>{{.Run.Rounds}}</dd>
+<dt>Cost</dt><dd>{{if .Run.Cost}}{{.Run.Cost}} of {{.Run.Budget}}{{else if .Run.Rounds}}not reported{{else}}nothing{{end}}</dd>
+<dt>Model</dt><dd>{{.Run.Model}}</dd>
+{{- end}}
+</dl>
+{{- if and .Run.Steps (not .Followed)}}
+<details class="work ran"><summary>What it did: {{len .Run.Steps}} step{{if ne (len .Run.Steps) 1}}s{{end}}</summary>
+{{- range .Run.Steps}}
+<div class="step{{if .Mark}} mark{{end}}"><span>{{.Verb}}{{if .Detail}} {{if .Quoted}}<q class="what">{{.Detail}}</q>{{else}}<b class="what">{{.Detail}}</b>{{end}}{{end}}</span></div>
+{{- end}}
+</details>
+{{- end}}
+</section>
+{{end}}
+
+{{/* The Compact page comes in two pieces, so that a run can be written
+between them as it happens: tidy_compact_top ends inside the run's log when
+a run is on, and tidy_compact_bottom closes it with the outcome. */}}
+{{define "tidy_compact_top"}}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · MemoRS Tray</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header class="top"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+<div class="title"><div class="app">MemoRS Tray</div><div class="sub">{{.Title}}</div></div></header>
+<main>
+{{- with .Data}}
+<h1>Compact <b>{{.Nav.KB}}</b></h1>
+<p class="lede">Claude Code writes what the knowledge base asks for: a summary page for each topic that has none or whose sources changed, then the book's outline, its chapters and its overview. Every page is checked against its sources before it is kept.</p>
+{{template "tidy_nav" .Nav}}
+{{- if .Problem}}<div class="banner err">{{.Problem}}</div>{{end}}
+{{- if .Started}}<div class="banner err">The run did not start. {{.Started}}</div>{{end}}
+{{- if and .Run .Run.Live (not .Elsewhere)}}
+{{template "tidy_run_live" dict "Run" .Run "Nav" .Nav "From" "compact"}}
+{{- end}}
+{{- end}}{{end}}
+
+{{define "tidy_compact_bottom"}}{{with .Data}}
+{{- if and .Run (not .Elsewhere) (not .Run.Live)}}
+{{- if .Followed}}<i class="end"></i></div></div></section>{{end}}
+{{template "tidy_run_done" dict "Run" .Run "Nav" .Nav "Followed" .Followed}}
+{{- else if and .Run .Run.Live .Elsewhere}}
+<div class="banner warn">{{if eq .Run.Kind "compact"}}A run is compacting <b>{{.Run.NS}}</b>. <a href="{{tidyLink "/tidy/compact" .Nav.Server .Run.NS}}">Follow it</a>{{else}}A run is storing your documents. <a href="{{tidyLink "/tidy/documents" .Nav.Server .Nav.NS}}">Follow it</a>{{end}}</div>
+{{- end}}
+{{- if not .Problem}}
+{{- if not (and .Run .Run.Live)}}
+<section class="group"><h2>To write · {{.Nav.NS}}</h2>
+{{- if .Items}}
+<table>
+<tr><th>Kind</th><th>What</th></tr>
+{{- range .Items}}
+<tr><td>{{.Kind}}</td><td>{{.What}}</td></tr>
+{{- end}}
+</table>
+{{- if .More}}<div class="row"><span class="muted">… and {{.More}} more.</span></div>{{end}}
+{{- else}}
+<div class="row"><span class="muted">Nothing is waiting to be written, as far as the last scan saw. Starting a run scans again.</span></div>
+{{- end}}
+<div class="row"><div><div class="label">Write with <b>{{.Model}}</b></div>
+<div class="hint">Up to {{.Rounds}} round{{if ne .Rounds 1}}s{{end}}, a few items each, and at most {{.Budget}} in all. Claude Code signs in as it does for Ask. It can list work, read, search and hand pages back; it cannot store documents, record facts, promote or forget.</div></div>
+<form method="post" action="/tidy/compact"><input type="hidden" name="server" value="{{.Nav.Server}}"><input type="hidden" name="ns" value="{{.Nav.NS}}"><button class="primary"{{if .Why}} disabled{{end}}>Start</button></form></div>
+{{- if .Why}}<div class="row"><div class="hint bad">{{.Why}}</div></div>{{end}}
+</section>
+{{- end}}
+{{- end}}
+<div class="actions"><span class="muted">Each round is listed in the Ask history with what it cost.</span><a class="button" href="/ask/log?server={{.Nav.Server}}">History and cost</a><a class="button" href="{{.Settings}}">Tidy settings…</a></div>
+{{end}}</main></body></html>{{end}}
+
+{{/* tidy_fact is one fact with the passage it cites. */}}
+{{define "tidy_fact"}}
+<div class="statement">{{.Statement}}</div>
+<div class="hint">{{.Trust}} · recorded {{ago .Recorded}}{{if .About}} · about {{.About}}{{end}}{{if .Valid}} · valid {{.Valid}}{{end}}{{if .Href}} · <a href="{{.Href}}" title="{{.URI}} · open in the knowledge base window">open</a>{{end}}</div>
+{{- if .Evidence}}
+<blockquote class="evidence"><div class="src">{{if .Evidence.Href}}<a href="{{.Evidence.Href}}" title="Open the passage in the knowledge base window">{{.Evidence.Title}}</a>{{else}}{{.Evidence.Title}}{{end}}{{if .Evidence.Section}} › {{.Evidence.Section}}{{end}}</div>{{.Evidence.Text}}</blockquote>
+{{- else}}
+<div class="hint bad">Cites no passage: nothing in the knowledge base backs it.</div>
+{{- end}}
+{{end}}
+
+{{define "tidy_decisions.html"}}{{template "head" .}}{{with .Data}}
+<h1>Decisions in <b>{{.Nav.KB}}</b></h1>
+<p class="lede">What no model should settle alone. Each choice is recorded as yours, with the reason you give, and can be seen in the audit log.</p>
+{{template "tidy_nav" .Nav}}
+{{- if .Problem}}<div class="banner err">{{.Problem}}</div>{{end}}
+{{- if .Err}}<div class="banner err">{{.Err}}</div>{{end}}
+{{- if .Done}}<div class="banner ok">{{.Done}}</div>{{end}}
+{{- if .Busy}}<div class="banner warn">A run is working on this knowledge base. Decisions wait until it is done.</div>{{end}}
+{{- if not .Problem}}
+{{- range .Items}}
+<section class="group decision"><h2>{{if eq .Kind "conflict"}}Two facts disagree{{if .Subject}} about {{.Subject}}{{end}}{{else if eq .Kind "merge"}}One thing or two?{{else}}Stored twice?{{end}}</h2>
+<form method="post" action="/tidy/decide"><input type="hidden" name="server" value="{{$.Data.Nav.Server}}"><input type="hidden" name="ns" value="{{$.Data.Nav.NS}}"><input type="hidden" name="item" value="{{.ID}}">
+{{- if eq .Kind "conflict"}}
+<div class="pair">
+<div class="side">{{template "tidy_fact" .A}}<button name="choice" value="keep:{{.A.URI}}"{{if $.Data.Disabled}} disabled{{end}}>Keep this one</button></div>
+<div class="side">{{template "tidy_fact" .B}}<button name="choice" value="keep:{{.B.URI}}"{{if $.Data.Disabled}} disabled{{end}}>Keep this one</button></div>
+</div>
+{{- if or .Reason .Rule}}<div class="row"><div class="hint">{{.Reason}}{{if and .Reason .Rule}} {{end}}{{if .Rule}}By its rule (higher trust, then the newer one) memors-mcp would suggest: {{.Rule}}{{end}}</div></div>{{end}}
+<div class="row"><label class="reason">Why <input type="text" name="reason" maxlength="500" placeholder="optional; kept in the audit log" data-nav></label>
+<button name="choice" value="skip" class="link"{{if $.Data.Disabled}} disabled{{end}} title="Close the item and keep both facts">Both hold: leave them</button></div>
+{{- else if eq .Kind "merge"}}
+<div class="pair">
+<div class="side"><div class="statement">{{.NameA}}</div><div class="hint">{{.TypeA}}</div></div>
+<div class="side"><div class="statement">{{.NameB}}</div><div class="hint">{{.TypeB}}</div></div>
+</div>
+{{- if or .Reason .Score}}<div class="row"><div class="hint">{{.Reason}}{{if .Score}} · {{.Score}} alike{{end}}</div></div>{{end}}
+<div class="row"><label class="reason">Why <input type="text" name="reason" maxlength="500" placeholder="optional; kept in the audit log" data-nav></label>
+<span class="buttons"><button name="choice" value="reject"{{if $.Data.Disabled}} disabled{{end}}>Different things</button><button name="choice" value="accept" class="primary"{{if $.Data.Disabled}} disabled{{end}}>The same thing: merge</button></span></div>
+{{- else}}
+<div class="pair">
+<div class="side"><blockquote class="evidence"><div class="src">{{if .PassA.Href}}<a href="{{.PassA.Href}}">{{.PassA.Title}}</a>{{else}}{{.PassA.Title}}{{end}}</div>{{.PassA.Text}}</blockquote></div>
+<div class="side"><blockquote class="evidence"><div class="src">{{if .PassB.Href}}<a href="{{.PassB.Href}}">{{.PassB.Title}}</a>{{else}}{{.PassB.Title}}{{end}}</div>{{.PassB.Text}}</blockquote></div>
+</div>
+<div class="row"><div class="hint">{{.Alike}} alike. Nothing is deleted here: to drop one of the documents, forget it from the command line.</div>
+<button name="choice" value="reviewed"{{if $.Data.Disabled}} disabled{{end}}>Seen</button></div>
+{{- end}}
+</form></section>
+{{- else}}
+<section class="group"><div class="row"><span class="muted">Nothing is waiting for your decision in <b>{{.Nav.NS}}</b>, as far as the last scan saw.</span>
+<form method="post" action="/tidy/scan"><input type="hidden" name="server" value="{{.Nav.Server}}"><input type="hidden" name="ns" value="{{.Nav.NS}}"><input type="hidden" name="back" value="decisions"><button{{if not .CanScan}} disabled{{end}}>Look for new work</button></form></div></section>
+{{- end}}
+{{- if .More}}<p class="muted">… and {{.More}} more after these.</p>{{end}}
+{{- end}}
+{{end}}{{template "foot" .}}{{end}}
+
+{{define "tidy_promote.html"}}{{template "head" .}}{{with .Data}}
+<h1>Promote facts in <b>{{.Nav.KB}}</b></h1>
+<p class="lede">Facts an agent recorded, newest first, each with the passage it cites. Tick the ones you vouch for: they become yours (trust <b>user</b>), which ranks them above what agents say and keeps agents from retiring them.</p>
+{{template "tidy_nav" .Nav}}
+{{- if .Problem}}<div class="banner err">{{.Problem}}</div>{{end}}
+{{- if .Err}}<div class="banner err">{{.Err}}</div>{{end}}
+{{- if .Done}}<div class="banner ok">{{.Done}}</div>{{end}}
+{{- if .Busy}}<div class="banner warn">A run is working on this knowledge base. Promotions wait until it is done.</div>{{end}}
+{{- if not .Problem}}
+{{- if .Facts}}
+<form method="post" action="/tidy/promote"><input type="hidden" name="server" value="{{.Nav.Server}}"><input type="hidden" name="ns" value="{{.Nav.NS}}"><input type="hidden" name="page" value="{{.Page}}">
+<section class="group review"><h2>{{.Total}} fact{{if ne .Total 1}}s{{end}} to review · {{.Nav.NS}}{{if or .Older .Newer}} · page {{.Page}}{{end}}</h2>
+{{- range .Facts}}
+<label class="row fact"><input type="checkbox" name="uri" value="{{.URI}}" data-label="{{.Statement}}"{{if $.Data.Disabled}} disabled{{end}}><input type="hidden" name="shown" value="{{.URI}}">
+<div class="body">{{template "tidy_fact" .}}</div></label>
+{{- end}}
+</section>
+<div class="actions pager">{{if .Newer}}<a class="button" href="{{.Newer}}">‹ Newer</a>{{end}}{{if .Older}}<a class="button" href="{{.Older}}">Older ›</a>{{end}}
+<button name="do" value="all"{{if .Disabled}} disabled{{end}} title="Promote every fact shown on this page">Promote all on this page</button>
+<button name="do" value="ticked" class="primary"{{if .Disabled}} disabled{{end}}>Promote the ticked facts</button></div>
+</form>
+{{- else}}
+<section class="group"><div class="row"><span class="muted">{{if gt .Page 1}}No more facts on this page.{{else}}No fact in <b>{{.Nav.NS}}</b> is waiting for you: everything recorded there is vouched for.{{end}}</span>{{if .Newer}}<a class="button" href="{{.Newer}}">‹ Newer</a>{{end}}</div></section>
+{{- end}}
+{{- end}}
+{{end}}{{template "foot" .}}{{end}}
+
+{{/* The Documents page comes in two pieces, as the Compact page does. */}}
+{{define "tidy_docs_top"}}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · MemoRS Tray</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header class="top"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+<div class="title"><div class="app">MemoRS Tray</div><div class="sub">{{.Title}}</div></div></header>
+<main>
+{{- with .Data}}
+<h1>Your documents in <b>{{.Nav.KB}}</b></h1>
+<p class="lede">Your own folders of documents and notes. Their files are stored as they are and marked as yours; then Claude Code reads what is new and records facts and notes from it, which wait on the Promote page until you vouch for them.</p>
+{{template "tidy_nav" .Nav}}
+{{- if .Problem}}<div class="banner err">{{.Problem}}</div>{{end}}
+{{- if .Started}}<div class="banner err">{{.Started}}</div>{{end}}
+{{- if .Done}}<div class="banner ok">{{.Done}}</div>{{end}}
+{{- if and .Run .Run.Live (not .Elsewhere)}}
+{{template "tidy_run_live" dict "Run" .Run "Nav" .Nav "From" "documents"}}
+{{- end}}
+{{- end}}{{end}}
+
+{{define "tidy_docs_bottom"}}{{with .Data}}
+{{- if and .Run (not .Elsewhere) (not .Run.Live)}}
+{{- if .Followed}}<i class="end"></i></div></div></section>{{end}}
+{{template "tidy_run_done" dict "Run" .Run "Nav" .Nav "Followed" .Followed}}
+{{- else if and .Run .Run.Live .Elsewhere}}
+<div class="banner warn">A run is compacting <b>{{.Run.NS}}</b>. <a href="{{tidyLink "/tidy/compact" .Nav.Server .Run.NS}}">Follow it</a></div>
+{{- end}}
+{{- if not .Problem}}
+{{- if not (and .Run .Run.Live)}}
+<section class="group"><h2>Folders</h2>
+{{- if .Folders}}
+<table class="totals">
+<tr><th>Folder</th><th>Namespace</th><th class="n">Files stored</th><th class="n">Not read yet</th></tr>
+{{- range .Folders}}
+<tr><td><span class="kb">{{tilde .Path}}</span>{{if .Missing}}<div class="hint bad">This folder is not there now. What was stored from it stays.</div>{{else if .Tags}}<div class="hint">tags: {{.Tags}}</div>{{end}}</td>
+<td>{{.Namespace}}</td><td class="n">{{.Stored}}</td><td class="n">{{if .Unread}}{{.Unread}}{{else}}<span class="muted">0</span>{{end}}</td></tr>
+{{- end}}
+</table>
+{{- else}}
+<div class="row"><span class="muted">No folder is set up for this knowledge base yet.</span><a class="button primary" href="{{.Settings}}">Add a folder…</a></div>
+{{- end}}
+{{- if .Folders}}
+<div class="row"><div><div class="label">Store, then read with <b>{{.Model}}</b></div>
+<div class="hint">Stores the files that are new or changed, then has Claude Code read them, a few per round and at most {{.Budget}} in all. Claude can search, read, store notes and record facts; it cannot change your files, promote or forget.</div></div>
+<form method="post" action="/tidy/documents"><input type="hidden" name="server" value="{{.Nav.Server}}"><input type="hidden" name="ns" value="{{.Nav.NS}}"><input type="hidden" name="learn" value="1"><button class="primary"{{if or .Why .WhyLearn}} disabled{{end}}>Store and read</button></form></div>
+{{- if and .WhyLearn (not .Why)}}<div class="row"><div class="hint bad">{{.WhyLearn}}</div></div>{{end}}
+<div class="row"><div><div class="label">Only store</div>
+<div class="hint">Stores the files and stops. No model runs and nothing is spent.</div></div>
+<form method="post" action="/tidy/documents"><input type="hidden" name="server" value="{{.Nav.Server}}"><input type="hidden" name="ns" value="{{.Nav.NS}}"><button{{if .Why}} disabled{{end}}>Store</button></form></div>
+{{- if .Why}}<div class="row"><div class="hint bad">{{.Why}}</div></div>{{end}}
+{{- end}}
+</section>
+{{- if .Gone}}
+<section class="group"><h2>No longer in their folder</h2>
+<div class="row"><div class="hint">These files were stored and have since been deleted, moved or renamed. Their documents are still in the knowledge base. Nothing is forgotten unless you say so, file by file; a moved file is stored again from its new place.</div></div>
+{{- range .Gone}}
+<div class="row"><div class="status"><span class="kb">{{.Name}}</span> <span class="muted">in {{tilde .Folder}}</span></div>
+<form method="post" action="/tidy/documents/gone" class="buttons"><input type="hidden" name="server" value="{{$.Data.Nav.Server}}"><input type="hidden" name="ns" value="{{$.Data.Nav.NS}}"><input type="hidden" name="path" value="{{.Path}}">
+<button name="do" value="keep"{{if $.Data.Busy}} disabled{{end}} title="Leave the document in the knowledge base and stop listing it">Keep</button><button name="do" value="forget"{{if $.Data.Busy}} disabled{{end}} title="Forget the document in the knowledge base">Forget</button></form></div>
+{{- end}}
+{{- if .GoneMore}}<div class="row"><span class="muted">… and {{.GoneMore}} more.</span></div>{{end}}
+</section>
+{{- end}}
+{{- end}}
+{{- end}}
+<div class="actions"><span class="muted">Markdown and plain text files are taken. A file is known by its path.</span><a class="button" href="/ask/log?server={{.Nav.Server}}">History and cost</a><a class="button" href="{{.Settings}}">Folders and settings…</a></div>
+{{end}}</main></body></html>{{end}}

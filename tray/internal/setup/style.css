@@ -109,6 +109,7 @@ th, td { text-align: left; padding: 8px 12px; border-top: 1px solid var(--line);
 th { border-top: 0; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 th:first-child, td:first-child { padding-left: 16px; }
 td input[type=text] { width: 100%; max-width: 170px; }
+td input[type=text].path { max-width: none; min-width: 200px; }
 td.center { text-align: center; }
 td .kb { font-weight: 500; }
 tr.add td { background: var(--bg); }
@@ -153,7 +154,7 @@ form.links .sep { color: var(--line); }
    can be shown or hidden by their state; their labels are the tab bar.
    With no stylesheet the whole form shows. */
 form.tabbed { position: relative; }
-form.tabbed > input.tab { position: absolute; opacity: 0; pointer-events: none; }
+form.tabbed > input.tab, form.tabbed > button.implicit { position: absolute; opacity: 0; pointer-events: none; }
 nav.tabs { display: flex; align-items: flex-end; gap: 2px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }
 nav.tabs label {
   padding: 7px 14px; margin-bottom: -1px; border-bottom: 2px solid transparent;
@@ -169,15 +170,63 @@ nav.tabs label.expert::before {
 #expert:checked ~ nav.tabs label.expert::before { content: "✓"; background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 #tab-general:checked ~ nav.tabs label[for=tab-general],
 #tab-servers:checked ~ nav.tabs label[for=tab-servers],
-#tab-ask:checked ~ nav.tabs label[for=tab-ask] { color: var(--text); border-bottom-color: var(--accent); }
+#tab-ask:checked ~ nav.tabs label[for=tab-ask],
+#tab-tidy:checked ~ nav.tabs label[for=tab-tidy] { color: var(--text); border-bottom-color: var(--accent); }
 #tab-general:focus-visible ~ nav.tabs label[for=tab-general],
 #tab-servers:focus-visible ~ nav.tabs label[for=tab-servers],
 #tab-ask:focus-visible ~ nav.tabs label[for=tab-ask],
+#tab-tidy:focus-visible ~ nav.tabs label[for=tab-tidy],
 #expert:focus-visible ~ nav.tabs label.expert { outline: 2px solid var(--accent); outline-offset: -2px; }
 #tab-general:not(:checked) ~ #panel-general,
 #tab-servers:not(:checked) ~ #panel-servers,
 #tab-ask:not(:checked) ~ #panel-ask,
+#tab-tidy:not(:checked) ~ #panel-tidy,
 #expert:not(:checked) ~ .panel .adv { display: none; }
+
+/* Tidy: a link bar of the window's pages, with the namespace chooser at
+   its end. Each page is its own request, so the bar is plain links. */
+nav.sections { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 2px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }
+nav.sections a {
+  padding: 7px 14px; margin-bottom: -1px; border-bottom: 2px solid transparent;
+  color: var(--muted); font-weight: 500; border-radius: 6px 6px 0 0;
+}
+nav.sections a:hover { color: var(--text); }
+nav.sections a.current { color: var(--text); border-bottom-color: var(--accent); }
+nav.sections form.ns { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 0 0 5px; }
+nav.sections form.ns label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+nav.sections form.ns select { width: auto; }
+table.totals td .hint { margin-top: 1px; }
+p.lastrun { margin: -6px 0 16px; font-size: 12px; }
+/* Decisions and Promote: a fact with the passage it cites; a decision
+   shows its two sides next to each other. */
+.statement { font-weight: 500; overflow-wrap: anywhere; }
+blockquote.evidence { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 0 6px 6px 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+blockquote.evidence .src { color: var(--muted); margin-bottom: 4px; white-space: normal; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; }
+.pair .side { padding: 12px 16px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pair .side + .side { border-left: 1px solid var(--line); }
+.pair .side > button { margin-top: auto; align-self: flex-start; }
+.pair .side > blockquote.evidence { margin-top: 0; }
+@media (max-width: 620px) { .pair { grid-template-columns: 1fr; } .pair .side + .side { border-left: 0; border-top: 1px solid var(--line); } }
+label.reason { display: flex; align-items: center; gap: 8px; flex: 1; color: var(--muted); }
+label.reason input { flex: 1; }
+.row .buttons { display: flex; gap: 8px; flex: none; }
+label.row.fact { align-items: flex-start; justify-content: flex-start; gap: 12px; cursor: pointer; }
+label.row.fact input[type=checkbox] { margin-top: 3px; flex: none; }
+label.row.fact .body { min-width: 0; flex: 1; }
+section.review > h2 + label.row { border-top: 0; }
+
+/* A run's log: the steps as they happen. The box scrolls and, being a
+   reversed column, rests at its end, so the newest step stays in view
+   without any script. Marks are what the run says about itself. */
+.runlog { max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column-reverse; border-top: 1px solid var(--line); padding: 10px 16px 12px; }
+.runlog > .work { flex: none; margin: 0; }
+.runlog .step.mark { margin-top: 6px; color: var(--text); font-weight: 500; }
+.runlog .step.mark::before { content: "›"; color: var(--muted); }
+.runlog .step.mark .what, details.ran .step.mark .what { font-weight: 500; }
+details.ran { padding: 0 16px 12px; }
+details.ran .step.mark { margin-top: 6px; color: var(--text); font-weight: 500; }
+details.ran .step.mark::before { content: "›"; color: var(--muted); }
 
 /* Ask history: totals, then one line per question that unfolds into the
    question, the lookups and the answer. */

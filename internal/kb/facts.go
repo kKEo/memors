@@ -361,12 +361,67 @@ func (s *Store) SetTrust(ctx context.Context, uri, to, actor, channel string) er
 	return tx.Commit()
 }
 
+// TrustOf returns the trust of a document, source or fact.
+func (s *Store) TrustOf(ctx context.Context, uri string) (string, error) {
+	kind, id, err := ParseURI(uri)
+	if err != nil {
+		return "", err
+	}
+	var q string
+	switch kind {
+	case "doc":
+		q = `SELECT s.trust FROM sources s JOIN documents d ON d.source_id = s.id WHERE d.id = ?`
+	case "source":
+		q = `SELECT trust FROM sources WHERE id = ?`
+	case "fact":
+		q = `SELECT trust FROM facts WHERE id = ?`
+	default:
+		return "", fmt.Errorf("trust applies to memo://doc, memo://source and memo://fact addresses, not %q", kind)
+	}
+	var trust string
+	if err := s.db.QueryRowContext(ctx, q, id).Scan(&trust); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", fmt.Errorf("%s: %w", uri, ErrNotFound)
+		}
+		return "", err
+	}
+	return trust, nil
+}
+
+// FactTrustCounts counts a namespace's live facts per trust tier.
+func (s *Store) FactTrustCounts(ctx context.Context, ns string) (map[string]int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT trust, COUNT(*) FROM facts WHERE namespace = ? AND deleted_at IS NULL AND invalidated_at IS NULL GROUP BY trust`, ns)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var trust string
+		var n int
+		if err := rows.Scan(&trust, &n); err != nil {
+			return nil, err
+		}
+		out[trust] = n
+	}
+	return out, rows.Err()
+}
+
+// OpenWorkItems counts the open work items other than questions.
+func (s *Store) OpenWorkItems(ctx context.Context) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM work_items WHERE state = 'open' AND kind <> 'question'`).Scan(&n)
+	return n, err
+}
+
 // FactFilter selects facts for ListFacts.
 type FactFilter struct {
 	Namespace      string
 	AsOf           *time.Time // show what was believed at this time (history), nil = live only
 	IncludeHistory bool       // include superseded facts regardless of time
+	Trust          string     // only facts at this trust; empty = any
 	Limit          int
+	Offset         int // skip this many, for paging
 }
 
 // ListFacts returns facts newest first. Forgotten facts are never listed.
@@ -387,8 +442,12 @@ func (s *Store) ListFacts(ctx context.Context, f FactFilter) ([]Fact, error) {
 	case !f.IncludeHistory:
 		q += ` AND invalidated_at IS NULL`
 	}
-	q += ` ORDER BY recorded_at DESC LIMIT ?`
-	args = append(args, f.Limit)
+	if f.Trust != "" {
+		q += ` AND trust = ?`
+		args = append(args, f.Trust)
+	}
+	q += ` ORDER BY recorded_at DESC, id DESC LIMIT ? OFFSET ?`
+	args = append(args, f.Limit, max(f.Offset, 0))
 	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err

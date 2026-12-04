@@ -43,6 +43,189 @@ type Config struct {
 	ClaudeBinary string `json:"claude_binary,omitempty"`
 	// Ask is how the Ask window runs Claude Code; nil means the defaults.
 	Ask *Ask `json:"ask,omitempty"`
+	// Tidy is how the Tidy window runs Claude Code and which folders it
+	// brings in; nil means the defaults and no folders.
+	Tidy *Tidy `json:"tidy,omitempty"`
+}
+
+// Tidy is how the Tidy window works on a knowledge base: the model that
+// writes pages and notes, the limits on one run, and the folders of the
+// person's own documents and notes. Claude Code signs in as Ask does.
+type Tidy struct {
+	// Model is claude's --model; empty means DefaultTidyModel.
+	Model string `json:"model,omitempty"`
+	// Effort is claude's --effort; empty means the model's default.
+	Effort string `json:"effort,omitempty"`
+	// MaxTurns bounds the steps of one round (default DefaultTidyTurns).
+	MaxTurns int `json:"max_turns,omitempty"`
+	// TimeoutSeconds bounds one round (default DefaultTidyTimeout).
+	TimeoutSeconds int `json:"timeout_seconds,omitempty"`
+	// Rounds bounds the rounds of one run (default DefaultTidyRounds).
+	// Each round is Claude Code started afresh on the next few items.
+	Rounds int `json:"rounds,omitempty"`
+	// MaxBudgetUSD stops a run once its rounds have cost this much
+	// (default DefaultTidyBudget). A run always has a budget.
+	MaxBudgetUSD float64 `json:"max_budget_usd,omitempty"`
+	// Instructions are added to the end of the system prompt.
+	Instructions string `json:"instructions,omitempty"`
+	// Folders are the folders whose files are ingested as the person's
+	// own documents.
+	Folders []Folder `json:"folders,omitempty"`
+}
+
+// Folder is a folder of documents and notes that belongs in a knowledge
+// base.
+type Folder struct {
+	KB        string   `json:"kb"`
+	Path      string   `json:"path"`                // absolute
+	Namespace string   `json:"namespace,omitempty"` // empty means "default"
+	Tags      []string `json:"tags,omitempty"`
+}
+
+// NS is the namespace the folder's files go to.
+func (f Folder) NS() string {
+	if f.Namespace == "" {
+		return "default"
+	}
+	return f.Namespace
+}
+
+// The Tidy defaults and bounds.
+const (
+	DefaultTidyTurns   = 60
+	MaxTidyTurns       = 300
+	DefaultTidyTimeout = 900 // seconds, one round
+	MinTidyTimeout     = 60
+	MaxTidyTimeout     = 3600
+	DefaultTidyRounds  = 10
+	MaxTidyRounds      = 50
+	DefaultTidyBudget  = 5.0 // US dollars, one run
+	MaxTidyBudget      = 1000.0
+	MaxTidyFolders     = 32
+)
+
+// DefaultTidyModel writes when no model is set. Writing a page from its
+// sources asks more of a model than looking something up does.
+const DefaultTidyModel = "sonnet"
+
+// TidySettings is c.Tidy, never nil.
+func (c *Config) TidySettings() Tidy {
+	if c.Tidy == nil {
+		return Tidy{}
+	}
+	return *c.Tidy
+}
+
+// FoldersOf are the folders that belong in kb.
+func (t Tidy) FoldersOf(kb string) []Folder {
+	var out []Folder
+	for _, f := range t.Folders {
+		if f.KB == kb {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// IsZero reports whether t is all defaults (and so left out of tray.json).
+func (t Tidy) IsZero() bool {
+	return t.Model == "" && t.Effort == "" && t.MaxTurns == 0 && t.TimeoutSeconds == 0 && t.Rounds == 0 &&
+		t.MaxBudgetUSD == 0 && t.Instructions == "" && len(t.Folders) == 0
+}
+
+// ModelName is the model that writes: Model, or DefaultTidyModel.
+func (t Tidy) ModelName() string {
+	if t.Model == "" {
+		return DefaultTidyModel
+	}
+	return t.Model
+}
+
+// Turns is the step limit of one round.
+func (t Tidy) Turns() int {
+	if t.MaxTurns == 0 {
+		return DefaultTidyTurns
+	}
+	return t.MaxTurns
+}
+
+// Timeout is the time limit of one round, in seconds.
+func (t Tidy) Timeout() int {
+	if t.TimeoutSeconds == 0 {
+		return DefaultTidyTimeout
+	}
+	return t.TimeoutSeconds
+}
+
+// MaxRounds is the round limit of one run.
+func (t Tidy) MaxRounds() int {
+	if t.Rounds == 0 {
+		return DefaultTidyRounds
+	}
+	return t.Rounds
+}
+
+// Budget is what one run may cost, in US dollars.
+func (t Tidy) Budget() float64 {
+	if t.MaxBudgetUSD == 0 {
+		return DefaultTidyBudget
+	}
+	return t.MaxBudgetUSD
+}
+
+var namespaceName = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+
+var tagName = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+
+// Validate checks the Tidy settings.
+func (t Tidy) Validate() error {
+	if t.Model != "" && (len(t.Model) > 200 || !askModel.MatchString(t.Model)) {
+		return fmt.Errorf("tidy: model %q is not a model name", t.Model)
+	}
+	if t.Effort != "" && !slices.Contains(AskEfforts, t.Effort) {
+		return fmt.Errorf("tidy: effort must be one of %s (or left out), not %q", strings.Join(AskEfforts, ", "), t.Effort)
+	}
+	if t.MaxTurns != 0 && (t.MaxTurns < 1 || t.MaxTurns > MaxTidyTurns) {
+		return fmt.Errorf("tidy: max_turns must be between 1 and %d", MaxTidyTurns)
+	}
+	if t.TimeoutSeconds != 0 && (t.TimeoutSeconds < MinTidyTimeout || t.TimeoutSeconds > MaxTidyTimeout) {
+		return fmt.Errorf("tidy: timeout_seconds must be between %d and %d", MinTidyTimeout, MaxTidyTimeout)
+	}
+	if t.Rounds != 0 && (t.Rounds < 1 || t.Rounds > MaxTidyRounds) {
+		return fmt.Errorf("tidy: rounds must be between 1 and %d", MaxTidyRounds)
+	}
+	if t.MaxBudgetUSD < 0 || t.MaxBudgetUSD > MaxTidyBudget {
+		return fmt.Errorf("tidy: max_budget_usd must be between 0 and %.0f", MaxTidyBudget)
+	}
+	if len(t.Instructions) > MaxAskInstructions {
+		return fmt.Errorf("tidy: instructions are longer than %d bytes", MaxAskInstructions)
+	}
+	if len(t.Folders) > MaxTidyFolders {
+		return fmt.Errorf("tidy: more than %d folders", MaxTidyFolders)
+	}
+	seen := map[string]bool{}
+	for _, f := range t.Folders {
+		if !home.ValidName(f.KB) {
+			return fmt.Errorf("tidy: folder %s: %q is not a valid knowledge-base name", f.Path, f.KB)
+		}
+		if !filepath.IsAbs(f.Path) || filepath.Clean(f.Path) != f.Path {
+			return fmt.Errorf("tidy: folder %q must be a full path, such as /Users/you/Notes", f.Path)
+		}
+		if f.Namespace != "" && !namespaceName.MatchString(f.Namespace) {
+			return fmt.Errorf("tidy: folder %s: namespace %q may hold letters, digits, dots, dashes and underscores only", f.Path, f.Namespace)
+		}
+		for _, tag := range f.Tags {
+			if !tagName.MatchString(tag) {
+				return fmt.Errorf("tidy: folder %s: tag %q may hold letters, digits, dots, dashes and underscores only", f.Path, tag)
+			}
+		}
+		key := f.KB + "\x00" + f.Path
+		if seen[key] {
+			return fmt.Errorf("tidy: folder %s is listed twice for %s", f.Path, f.KB)
+		}
+		seen[key] = true
+	}
+	return nil
 }
 
 // Ask is how the Ask window runs Claude Code: how it signs in, which
@@ -341,6 +524,11 @@ func (c *Config) Validate() error {
 	}
 	if c.Ask != nil {
 		if err := c.Ask.Validate(); err != nil {
+			return err
+		}
+	}
+	if c.Tidy != nil {
+		if err := c.Tidy.Validate(); err != nil {
 			return err
 		}
 	}

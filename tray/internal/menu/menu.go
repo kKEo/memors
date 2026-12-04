@@ -37,6 +37,7 @@ const (
 	CheckUpdates // the Updates page, after asking GitHub again
 	AddServer    // the Settings form that adds a server for a new knowledge base
 	AskKB        // the window that asks a running server's knowledge base a question
+	TidyKB       // the window that tidies a running server's knowledge base
 )
 
 // Action is a click: what to do, to which server or knowledge base.
@@ -186,6 +187,16 @@ func SameShape(a, b []Item) bool {
 	return true
 }
 
+// tidyTitle is the Tidy item's title: with the number of open work items
+// when the server reports any, so that work waiting shows without opening
+// the window. The count comes with the snapshot the menu has anyway.
+func tidyTitle(s ServerView) string {
+	if s.Snapshot != nil && s.Snapshot.OpenWork > 0 {
+		return fmt.Sprintf("Tidy Up the Knowledge Base… (%d)", s.Snapshot.OpenWork)
+	}
+	return "Tidy Up the Knowledge Base…"
+}
+
 func header(s ServerView, in Input) Item {
 	title := s.KB
 	if host := hostOf(s.URL); host != "" {
@@ -204,6 +215,7 @@ func header(s ServerView, in Input) Item {
 		reachable := s.URL != "" && s.State != Stopping
 		children = append(children,
 			act("ask", "Ask the Knowledge Base…", AskKB, reachable && !s.MTLS),
+			act("tidy", tidyTitle(s), TidyKB, reachable),
 			act("stats", "Open Stats Window", OpenStats, reachable && !s.MTLS),
 			act("browser", "Open in Browser", OpenBrowser, reachable),
 			act("connect", "Configure Your Agent…", ConfigureAgent, s.URL != ""),

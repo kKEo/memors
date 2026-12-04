@@ -4,11 +4,11 @@
 
 Reading the code with scenarios in mind surfaced behaviours that no test pinned down. Some are bugs, some are decisions never taken. Each becomes a scenario tagged `decision: open` that asserts today's behaviour; the owner then decides per gap to keep it, change it, or document it only. A fix is a separate change whose scenario is shown failing first and then flips to `decided` (see [Open and decided](decisions.md)).
 
-**17 gaps** · **10 pinned** by a scenario · **0 decided**
+**17 gaps** · **10 pinned** by a scenario · **1 decided**
 
 | # | Gap | Where | Decision | Pinned by |
 |---|---|---|---|---|
-| [1](#gap-1) | A tool-channel revision of a curated source stays curated | `kb/store.go` `Ingest` | open | [b6-promote-then-agent-revises](log/b6-promote-then-agent-revises.md), [d6-tool-channel-privilege-probe](log/d6-tool-channel-privilege-probe.md) |
+| [1](#gap-1) | A tool-channel revision of a curated source stayed curated | `kb/store.go` `Ingest` | change | [b6-promote-then-agent-revises](log/b6-promote-then-agent-revises.md), [d6-tool-channel-privilege-probe](log/d6-tool-channel-privilege-probe.md) |
 | [2](#gap-2) | A fact whose evidence document is forgotten stays live with no evidence | `kb/schema_v1.go`, `kb/facts.go` `Forget` | open | [d2-revoked-but-still-reachable](log/d2-revoked-but-still-reachable.md) |
 | [3](#gap-3) | Pages built from forgotten or revised sources are still served | `kb/facts.go`, `retrieve/pages.go` | open | [d2-revoked-but-still-reachable](log/d2-revoked-but-still-reachable.md) |
 | [4](#gap-4) | submit writes page_sources from the payload captured at compact time | `compact/submit.go` | open | not yet |
@@ -28,12 +28,12 @@ Reading the code with scenarios in mind surfaced behaviours that no test pinned 
 
 <a id="gap-1"></a>
 
-## Gap 1: A tool-channel revision of a curated source stays curated
+## Gap 1: A tool-channel revision of a curated source stayed curated
 
-`Ingest` updates hash, etag, fetched_at and title on an existing source and never checks the channel cap; forget and supersede are guarded, revise is not.
+Changed: `Ingest` refuses a revision of a source whose trust is above the channel's cap, as forget and supersede already did; a tool call is told the revision needs a human, and unchanged content is still answered as unchanged. Before, `Ingest` updated hash, etag, fetched_at and title on an existing source and never checked the cap.
 
 - **Where:** `kb/store.go` `Ingest`
-- **Decision:** open
+- **Decision:** change
 - **Catalogue:** [B6 Promote, then an agent revises](catalogue.md#b6), [D6 Tool-channel privilege probe](catalogue.md#d6)
 - **Pinned by:** [b6-promote-then-agent-revises](log/b6-promote-then-agent-revises.md), [d6-tool-channel-privilege-probe](log/d6-tool-channel-privilege-probe.md)
 

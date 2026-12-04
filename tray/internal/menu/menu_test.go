@@ -64,6 +64,7 @@ func TestServerWithAgents(t *testing.T) {
 	got := titles(Build(in), "")
 	want := `crportal · 127.0.0.1:8765 · running
   > Ask the Knowledge Base…
+  > Tidy Up the Knowledge Base…
   > Open Stats Window
   > Open in Browser
   > Configure Your Agent…
@@ -114,7 +115,7 @@ func TestStoppedCrashedAndProblems(t *testing.T) {
 		"⚠ tray.json: bad [off]",
 		"a · crashed (exit status 3)\n  > Start [off]\n  > Show Log\n",
 		"b · stopped\n  > Start [off]\n",
-		"c · box:9 · unreachable (token refused)\n  > Ask the Knowledge Base… [off]\n  > Open Stats Window [off]\n  > Open in Browser\n",
+		"c · box:9 · unreachable (token refused)\n  > Ask the Knowledge Base… [off]\n  > Tidy Up the Knowledge Base…\n  > Open Stats Window [off]\n  > Open in Browser\n",
 		"Start Server\n  > a [off]\n  > b [off]\n  > ---\n  > Add Server…\n",
 	} {
 		if !strings.Contains(got, want) {
@@ -226,5 +227,23 @@ func TestClean(t *testing.T) {
 		if got := Clean(in); got != want {
 			t.Errorf("Clean(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// Open work shows in the Tidy item's title, and changing it keeps the
+// menu's shape, so the title is patched in place.
+func TestTidyTitleCountsOpenWork(t *testing.T) {
+	in := Input{Now: now, Servers: []ServerView{running(&live.Snapshot{Version: "v1.5.0"})}, Memors: "m", MemorsOK: true}
+	plain := Build(in)
+	if got := titles(plain, ""); !strings.Contains(got, "  > Tidy Up the Knowledge Base…\n") {
+		t.Fatalf("no open work:\n%s", got)
+	}
+	in.Servers = []ServerView{running(&live.Snapshot{Version: "v1.5.0", OpenWork: 7})}
+	counted := Build(in)
+	if got := titles(counted, ""); !strings.Contains(got, "  > Tidy Up the Knowledge Base… (7)\n") {
+		t.Fatalf("7 open items:\n%s", got)
+	}
+	if !SameShape(plain, counted) {
+		t.Error("the count changed the menu's shape")
 	}
 }

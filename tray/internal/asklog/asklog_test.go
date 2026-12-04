@@ -110,3 +110,20 @@ func TestConversations(t *testing.T) {
 		t.Errorf("conversations:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// Rounds of a Tidy run are in the record for their cost, and are no
+// conversation.
+func TestTidyRoundsAreNoConversation(t *testing.T) {
+	entries := []Entry{
+		{ID: "a", Conversation: "c1", Server: "s", KB: "work", Question: "why?"},
+		{ID: "b", Conversation: "run1", Server: "s", KB: "work", Kind: KindCompact, Question: "Compact default (round 1)"},
+		{ID: "c", Conversation: "run2", Server: "s", KB: "work", Kind: KindLearn, Question: "Learn default (round 1)"},
+	}
+	convs := Conversations(entries)
+	if len(convs) != 1 || convs[0].ID != "c1" || len(convs[0].Entries) != 1 {
+		t.Fatalf("conversations = %+v", convs)
+	}
+	if !entries[1].Tidy() || !entries[2].Tidy() || entries[0].Tidy() {
+		t.Error("Tidy() misjudges an entry")
+	}
+}

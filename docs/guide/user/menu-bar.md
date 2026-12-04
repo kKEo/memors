@@ -189,6 +189,96 @@ The history is a file on your Mac, `~/.memors-mcp/ask-log.jsonl`, that only you 
 nothing is sent anywhere. **Open the history file** shows it, and **Clear history…** deletes
 it after asking. Clearing a conversation does not remove its questions from the history.
 
+## Tidy up the knowledge base
+
+A memory that grows collects loose ends: topics with no summary, facts that contradict each
+other, notes of yours that never made it in. **Tidy Up the Knowledge Base…**, in a running
+server's submenu, opens a window that deals with them. When the server has work waiting, the
+menu item shows how much: **Tidy Up the Knowledge Base… (7)**.
+
+The window has five pages. Two of them run Claude Code for you, and three are yours alone:
+
+| Page | Who does it | What it is for |
+|---|---|---|
+| **Overview** | — | What is left, per namespace: pages to write, decisions, facts to review, lint findings. **Look for new work** scans again. |
+| **Compact** | Claude Code | Writes the summary pages that are missing or out of date, then the book's outline, chapters and overview. |
+| **Decisions** | you | Facts that contradict each other, names that may be one thing, passages stored twice. |
+| **Documents** | you, then Claude Code | Stores your own folders of documents and notes, then has Claude read what is new. |
+| **Promote** | you | Facts an agent recorded, with the passage each cites. The ones you vouch for become yours. |
+
+A knowledge base with several namespaces gets a chooser at the right of the page links.
+
+### Compact
+
+**Start** runs Claude Code on the namespace the page shows. It works in rounds: each round is
+Claude started afresh on the next few items, so a long run does not get slower or dearer as it
+goes. The page shows each step as it happens, and what the run cost when it ends. A run stops
+when:
+
+- nothing is left to write;
+- a round changed nothing, which means what is left needs you;
+- its budget is used up (5 dollars by default);
+- it reached its round limit (10 by default);
+- you press **Stop**.
+
+Closing the window does not stop a run. Open the page again and it shows the run where it is.
+Only one run works on a knowledge base at a time.
+
+Claude Code signs in as it does for [Ask](#ask-the-knowledge-base). For a compaction it can
+list work, search, read and hand pages back. It cannot store documents, record facts, promote
+or forget. Every page it hands back is checked against its sources before it is kept, as
+described in [Keeping it tidy](keeping-tidy.md).
+
+### Decisions
+
+Each item shows both of its sides:
+
+- **Two facts disagree**: both statements, who recorded each and when, and the passage each
+  cites. **Keep this one** keeps that fact; the other becomes history. **Both hold: leave
+  them** closes the item and keeps both. The page also says which one memors-mcp would
+  suggest (the more trusted, then the newer), but it never chooses for you.
+- **One thing or two?**: two names that look alike. **The same thing: merge** or **Different
+  things**.
+- **Stored twice?**: two passages that say nearly the same. **Seen** closes the item. Nothing
+  is deleted.
+
+You can add a reason; it is kept in the audit log with your decision.
+
+### Documents
+
+Add your folders on the **Tidy** tab of Settings first (**Folders and settings…**). Then:
+
+- **Store and read** stores the files that are new or changed, and has Claude Code read them
+  and record facts and notes from them.
+- **Store** only stores the files. No model runs and nothing is spent.
+
+Your files are stored as they are and marked as yours. A file is known by its path, so
+storing a folder again only stores what changed. Markdown and plain text files are taken
+(`.md`, `.markdown`, `.txt`), up to 2 MB each; folders whose name starts with a dot are
+skipped.
+
+What Claude records from your files is marked as an agent's, not yours. It waits on the
+**Promote** page. Claude cannot change your files: the server refuses it.
+
+When a stored file is deleted, moved or renamed, the page lists it under **No longer in their
+folder**. **Forget** removes its document from the knowledge base; **Keep** leaves it there
+and stops listing it. Nothing is forgotten on its own.
+
+### Promote
+
+The page lists the facts agents recorded, newest first, 25 to a page, each with the passage it
+cites (or a warning that it cites none). Tick the ones you vouch for and choose **Promote the
+ticked facts**, or **Promote all on this page**. A promoted fact is yours: it ranks above what
+agents say, and an agent can no longer retire it.
+
+Decisions, storing and promoting wait while a run is working on the knowledge base.
+
+### What tidying costs
+
+Each round of a run is listed in the [history](#history-and-cost) with what it cost, and the
+cost table shows how much of each period went to tidying. Storing files, decisions and
+promotions cost nothing.
+
 ### Choosing the account and the model
 
 The question box shows the model that answers, **Model haiku** unless you choose another;
@@ -280,7 +370,7 @@ If the server asks for a token, the window logs in by itself. There is nothing t
 
 ## Settings
 
-**Settings…** in the menu opens the settings window. It has three tabs, and one **Save**
+**Settings…** in the menu opens the settings window. It has four tabs, and one **Save**
 button for all of them:
 
 - **General**: open MemoRS Tray when you log in; stop the servers it started when it quits;
@@ -294,6 +384,10 @@ button for all of them:
   itself.
 - **Ask**: how Claude Code signs in, the model and extra instructions (see
   [Ask the knowledge base](#ask-the-knowledge-base)).
+- **Tidy**: your folders of documents and notes, each with the knowledge base and namespace
+  it belongs in; the model that tidies, the cost limit of one run and extra instructions (see
+  [Tidy up the knowledge base](#tidy-up-the-knowledge-base)). Choose a folder with
+  **Choose…**, or type its path in the last row, and save.
 
 **Advanced options**, at the right of the tabs, shows the options most people never change;
 the choice is remembered when you save:
@@ -303,6 +397,7 @@ the choice is remembered when you save:
 - *Servers*: extra environment for the servers.
 - *Ask*: where Claude Code is, the limits on one question, and extra environment for Claude
   Code.
+- *Tidy*: the rounds of one run, and the steps and time limit of one round.
 
 An option that is hidden keeps its value and still applies. Under the tabs, links open
 `tray.json` and the logs folder.

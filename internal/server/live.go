@@ -25,7 +25,13 @@ type tracker struct {
 	inFlight   map[uint64]*live.Call
 	sessions   map[string]*live.Session
 	streams    map[string]int // raw session id -> event streams (GET /mcp) open now
+	openWork   int            // open work items, as last counted
+	workAt     time.Time      // when openWork was counted; zero before the first count
 }
+
+// openWorkEvery is how stale the open-work count on /live.json may be. The
+// page is polled every few seconds; the count is a query.
+const openWorkEvery = 30 * time.Second
 
 func newTracker(now time.Time) *tracker {
 	return &tracker{instance: rand.Text(), started: now, inFlight: map[uint64]*live.Call{}, sessions: map[string]*live.Session{}, streams: map[string]int{}}
@@ -168,6 +174,15 @@ func (s *Server) Live() live.Snapshot {
 		snap.Model = e.Info().ID
 	}
 	now := time.Now()
+	if t.workAt.IsZero() || now.Sub(t.workAt) > openWorkEvery {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		if n, err := s.store.OpenWorkItems(ctx); err == nil {
+			t.openWork = n
+		}
+		cancel()
+		t.workAt = now
+	}
+	snap.OpenWork = t.openWork
 	for k, ss := range t.sessions {
 		ss.Open = open[ss.ID]
 		ss.Stream = ss.ID != "" && t.streams[ss.ID] > 0

@@ -33,6 +33,11 @@ memors-mcp submit 44 --accept            # merge item
 memors-mcp submit 45 --skip --reason "not worth a page"
 ```
 
+`compact` scans first, so it writes the work items it finds. `compact --no-scan` only lists
+what is already open and changes nothing. `--kinds` limits the scan and the listing. With
+`--json --evidence`, the output also carries the passages that back the facts of conflict
+items, under `evidence`. `submit --json` prints the report as JSON.
+
 Every page submission reports:
 
 - **diff**: a line diff against the previous page.
@@ -52,6 +57,14 @@ memors-mcp lint --json
 
 Reports contradictions, orphan entities, missing pages, stale pages and expired facts, with
 addresses. Lint changes nothing.
+
+```bash
+memors-mcp tidy --json
+```
+
+`tidy` counts what is left per namespace: open work items by kind (as the last scan left them),
+lint findings by kind, and facts by trust. It changes nothing. MemoRS Tray shows these counts in
+its Tidy window.
 
 ## The optional Ollama executor
 

@@ -19,8 +19,15 @@
    passages are queued as a job, and `backfill` or the next server start embeds them. A write
    never reports success it did not get.
 
-A **source** is identified by its URI, or by its file path for CLI ingests. Re-ingesting the
-same URI with changed content, or with a new `version`, creates a new revision of that source.
+A **source** is identified by its URI. A file ingested from the CLI gets the URI
+`file://<absolute path>`, unless `--uri` or the front matter of an export names another.
+Re-ingesting the same URI with changed content, or with a new `version`, creates a new revision
+of that source; with the same content, nothing is written. So a folder can be ingested again
+and again, and only the files that changed are stored.
+
+A revision keeps the trust of its source. A tool call can therefore revise only `agent`
+sources: an `ingest` that would revise a `user` or `curated` source is refused and says it
+needs a human, as `forget` does. The same content is still answered with `dedup: true`.
 
 ## From the CLI
 
@@ -33,8 +40,22 @@ memors-mcp ingest ./big-folder --embed=false && memors-mcp backfill   # fast loa
 ```
 
 A directory ingest takes every `.md` file (every file with `--kind code`) and skips `_index.md`,
-dot-files, and the `README.md` and `SUMMARY.md` of an export folder (recognised by the `book.toml`
-beside them), so re-ingesting an export never turns its table of contents into documents.
+dot-files, folders whose name starts with a dot (`.git`, `.obsidian`), and the `README.md` and
+`SUMMARY.md` of an export folder (recognised by the `book.toml` beside them), so re-ingesting an
+export never turns its table of contents into documents.
+
+| Flag | What it does |
+|---|---|
+| `--ext md,markdown,txt` | The file extensions a directory gives. Default `md`. |
+| `--tags a,b` | Tags for the sources this run creates. |
+| `--keep-going` | Skip empty files, and report a file that fails and carry on. Without it the first failure ends the run. The command still exits 1 when a file failed. |
+| `--max-bytes <n>` | Skip files larger than `n` bytes. |
+| `--json` | One JSON object per file (`path`, `uri`, `source_uri`, `status`, `revision`, `chunks`, `reason`, `error`), then a summary object. `status` is `new`, `revised`, `unchanged`, `skipped` or `error`. |
+
+> **Note.** Before file paths were kept, a file ingested from the CLI had no URI, and ingesting
+> it again stored it a second time. The first ingest of a file whose content is unchanged gives
+> its path to the oldest such copy instead of adding another. A file that changed in the
+> meantime is stored once more, as a new source. Earlier duplicates stay; `compact` lists them.
 
 CLI writes are trust `user`, or `curated` with `--trust curated`. Origin defaults to `web`
 when `--uri` is set, and to `user-said` otherwise.

@@ -8,6 +8,8 @@
 | lower trust | no | `trust demote` | — |
 | forget or supersede `agent` records | yes | yes | — |
 | forget or supersede `user` / `curated` records | no | yes | — |
+| revise an `agent` document | yes | yes | — |
+| revise a `user` / `curated` document | no | yes (`ingest`) | — |
 
 ## Commands
 
@@ -15,7 +17,18 @@
 memors-mcp trust ls                                      # everything above agent trust
 memors-mcp trust promote memo://doc/0199… --to curated
 memors-mcp trust demote  memo://fact/0199… --to agent
+memors-mcp facts ls --trust agent --evidence --json      # what an agent recorded, with its evidence
+memors-mcp trust promote memo://fact/01a1… memo://fact/01a2… --to user --if-trust agent --json
 ```
+
+`promote` and `demote` take several addresses. Each is its own audited change: one that fails
+does not stop the others, and the command exits 1 at the end if any failed. `--if-trust agent`
+leaves alone every record that is not at `agent` trust now, so a list made earlier cannot lower
+a record someone promoted further in the meantime. `--json` prints one result per address
+(`uri`, `from`, `to`, `applied`, `skipped`, `error`).
+
+`facts ls --trust agent` lists the facts waiting for a person. `--limit` and `--offset` page
+through them, and `--evidence` adds the passage each fact cites.
 
 ## The `promote` tool
 

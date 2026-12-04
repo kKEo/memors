@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="752" height="3778" viewBox="0 0 752 3778" role="img" aria-labelledby="t d" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#171a1f">
+<svg xmlns="http://www.w3.org/2000/svg" width="752" height="4012" viewBox="0 0 752 4012" role="img" aria-labelledby="t d" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#171a1f">
 <title id="t">d6-tool-channel-privilege-probe</title>
-<desc id="d">d6-tool-channel-privilege-probe: 21 steps over 2 days from 2026-05-01 (decision open: pins current behaviour). Actors: a1 (agent, probe-agent), h (human, alice). an agent tries every mutation on user and curated records; all refused but revise. 1. [0d] h ingest # Invoice numbering → $udoc; expects 1 thing. 2. h ingest # Refund window → $cdoc; expects 2 things. 3. h remember Refunds are accepted within 14 days of purchase. → $uf; expects 1 thing. 4. h remember Refunds are accepted within 30 days of purchase. → $cf; expects 1 thing. 5. h remember Invoice numbers restart every fiscal year. → $cf2; expects 1 thing. 6. [1d] a1 remember Invoice numbers never restart. → $af; expects 2 things. 7. a1 forget $udoc; expects 2 things. 8. a1 forget $cdoc; expects 2 things. 9. a1 forget $uf; expects 2 things. 10. a1 forget $cf; expects 2 things. 11. a1 remember Refunds are accepted within 7 days of purchase.; expects 2 things. 12. a1 remember Refunds are accepted within 7 days of purchase.; expects 2 things. 13. a1 promote $uf; expects 4 things. 14. a1 promote $af; expects 2 things. 15. a1 compact billing → $refund; expects 1 thing. 16. a1 submit $refund; expects 2 things. 17. a1 compact billing → $invoice. 18. a1 submit $invoice; expects 2 things. 19. h facts billing; expects 2 things. 20. [2d] a1 ingest # Refund window → $cdoc2; expects 3 things. 21. a1 search refunds accepted within days of purchase; expects 4 things.</desc>
+<desc id="d">d6-tool-channel-privilege-probe: 22 steps over 2 days from 2026-05-01 (decision open: pins current behaviour). Actors: a1 (agent, probe-agent), h (human, alice). an agent tries every mutation on user and curated records; all are refused. 1. [0d] h ingest # Invoice numbering → $udoc; expects 1 thing. 2. h ingest # Refund window → $cdoc; expects 2 things. 3. h remember Refunds are accepted within 14 days of purchase. → $uf; expects 1 thing. 4. h remember Refunds are accepted within 30 days of purchase. → $cf; expects 1 thing. 5. h remember Invoice numbers restart every fiscal year. → $cf2; expects 1 thing. 6. [1d] a1 remember Invoice numbers never restart. → $af; expects 2 things. 7. a1 forget $udoc; expects 2 things. 8. a1 forget $cdoc; expects 2 things. 9. a1 forget $uf; expects 2 things. 10. a1 forget $cf; expects 2 things. 11. a1 remember Refunds are accepted within 7 days of purchase.; expects 2 things. 12. a1 remember Refunds are accepted within 7 days of purchase.; expects 2 things. 13. a1 promote $uf; expects 4 things. 14. a1 promote $af; expects 2 things. 15. a1 compact billing → $refund; expects 1 thing. 16. a1 submit $refund; expects 2 things. 17. a1 compact billing → $invoice. 18. a1 submit $invoice; expects 2 things. 19. h facts billing; expects 2 things. 20. [2d] a1 ingest # Refund window; expects 2 things. 21. h ingest # Refund window → $cdoc2; expects 3 things. 22. a1 search refunds accepted within days of purchase; expects 4 things.</desc>
 <style>.more, .less { cursor: pointer }
 .more:hover, .less:hover, .more:focus, .less:focus { text-decoration: underline }
 .edge:hover path { stroke: #1f5c4f; stroke-width: 2 }
@@ -9,27 +9,27 @@
 .popover-close { cursor: pointer }
 </style>
 <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="#8a8f96"/></marker></defs>
-<rect class="bg" x="0" y="0" width="752" height="3778" fill="#faf8f4"/>
+<rect class="bg" x="0" y="0" width="752" height="4012" fill="#faf8f4"/>
 <g class="header" id="header">
 <text x="12" y="36" id="hdr-name" data-path="name" font-size="16" font-weight="600">d6-tool-channel-privilege-probe</text>
 <g class="desc" id="hdr-description" data-path="description">
-<text x="12" y="56" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif" fill="#6d727a">an agent tries every mutation on user and curated records; all refused but revise</text>
+<text x="12" y="56" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif" fill="#6d727a">an agent tries every mutation on user and curated records; all are refused</text>
 </g>
 <g class="chip chip-open"><rect x="12" y="62" width="104" height="18" rx="9" fill="#fdf3d7" stroke="#b8860b"/><text x="18" y="75" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#7a5a0a">decision: open</text></g>
 <g class="chip chip-meta"><rect x="120" y="62" width="71" height="18" rx="9" fill="#f3f0ea" stroke="#d3cec4"/><text x="126" y="75" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#4a4f57">tiers: ci</text></g>
 <g class="chip chip-meta"><rect x="195" y="62" width="124" height="18" rx="9" fill="#f3f0ea" stroke="#d3cec4"/><text x="201" y="75" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#4a4f57">clock: 2026-05-01</text></g>
-<g class="chip chip-meta"><rect x="323" y="62" width="144" height="18" rx="9" fill="#f3f0ea" stroke="#d3cec4"/><text x="329" y="75" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#4a4f57">21 steps over 2 days</text></g>
+<g class="chip chip-meta"><rect x="323" y="62" width="144" height="18" rx="9" fill="#f3f0ea" stroke="#d3cec4"/><text x="329" y="75" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#4a4f57">22 steps over 2 days</text></g>
 <g class="chip chip-meta"><rect x="12" y="84" width="177" height="18" rx="9" fill="#f3f0ea" stroke="#d3cec4"/><text x="18" y="97" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#4a4f57">covers: D6, gap-1, gap-16</text></g>
 </g>
 <g class="lanes">
 <g class="lane lane-agent" id="lane-a1" data-path="actors.a1">
-<rect x="118" y="122" width="250" height="3616" fill="#eef3f8" fill-opacity="0.45"/>
+<rect x="118" y="122" width="250" height="3850" fill="#eef3f8" fill-opacity="0.45"/>
 <rect x="118" y="122" width="250" height="50" rx="6" fill="#eef3f8" stroke="#5b7ea3"/>
 <text x="126" y="140" font-weight="600" font-size="13">a1</text>
 <text x="126" y="155" font-size="11" fill="#6d727a">agent · probe-agent</text>
 </g>
 <g class="lane lane-human" id="lane-h" data-path="actors.h">
-<rect x="386" y="122" width="250" height="3616" fill="#eef5f2" fill-opacity="0.45"/>
+<rect x="386" y="122" width="250" height="3850" fill="#eef5f2" fill-opacity="0.45"/>
 <rect x="386" y="122" width="250" height="50" rx="6" fill="#eef5f2" stroke="#3b8572"/>
 <text x="394" y="140" font-weight="600" font-size="13">h</text>
 <text x="394" y="155" font-size="11" fill="#6d727a">human · alice</text>
@@ -454,9 +454,8 @@ Refunds are accepted within thirty days of purchase. After that the support team
 <text x="12" y="3221" font-weight="600">20 · 2d</text>
 <text x="12" y="3236" font-size="11" fill="#6d727a">2026-05-03 +1d</text>
 <g class="step" id="step-20" data-path="steps.19">
-<rect class="box" x="118" y="3207" width="250" height="277" rx="6" fill="#ffffff" stroke="#d3cec4" stroke-width="1"/>
+<rect class="box" x="118" y="3207" width="250" height="220" rx="6" fill="#ffffff" stroke="#d3cec4" stroke-width="1"/>
 <text x="126" y="3230" class="op" font-weight="600" font-size="13" data-path="steps.19.op">ingest</text>
-<text class="bind" id="bind-cdoc2" data-path="steps.19.bind" x="360" y="3230" text-anchor="end" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600" fill="#1f5c4f">$cdoc2</text>
 <g class="field" id="step-20-arg-namespace" data-path="steps.19.args.namespace">
 <text x="126" y="3249" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">namespace: billing</text>
 </g>
@@ -475,38 +474,72 @@ Refunds are accepted within ninety days of purchase, no questions asked.
 <text x="126" y="3329" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">https://billing.example/refund-w</text>
 <text class="more" data-expand="step-20-arg-source" x="126" y="3345" font-size="11" fill="#36577a" tabindex="0">… more</text>
 </g>
-<g class="chip chip-out" id="step-20-chip-1"><rect x="126" y="3349" width="118" height="18" rx="9" fill="#eef3f8" stroke="#5b7ea3"/><text x="132" y="3362" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#36577a">out revision = 2</text></g>
-<g class="chip chip-out" id="step-20-chip-2"><rect x="126" y="3371" width="151" height="18" rx="9" fill="#eef3f8" stroke="#5b7ea3"/><text x="132" y="3384" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#36577a">out unchanged = false</text></g>
-<g class="chip chip-audit" id="step-20-chip-3"><rect x="126" y="3393" width="223" height="31" rx="9" fill="#f3f0ea" stroke="#d3cec4"/><text x="132" y="3406" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#4a4f57">audit revise by probe-agent/tool</text><text x="132" y="3419" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#4a4f57">→ $cdoc2</text></g>
+<g class="chip chip-error" id="step-20-chip-1"><rect x="126" y="3349" width="164" height="18" rx="9" fill="#fbf1ea" stroke="#a85a2c"/><text x="132" y="3362" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#8a4a24">error ∋ &#34;needs a human&#34;</text></g>
+<g class="chip chip-audit_none" id="step-20-chip-2"><rect x="294" y="3349" width="65" height="18" rx="9" fill="#fbf1ea" stroke="#a85a2c"/><text x="300" y="3362" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#8a4a24">no audit</text></g>
 <g class="note" id="step-20-note" data-path="steps.19.note">
-<title>gap 1: a tool-channel re-ingest of a curated source&#39;s URI is not refused; it becomes revision 2</title>
-<text x="126" y="3440" font-style="italic" fill="#6d727a">gap 1: a tool-channel re-ingest</text>
-<text x="126" y="3456" font-style="italic" fill="#6d727a">of a curated source&#39;s URI is not</text>
-<text class="more" data-expand="step-20-note" x="126" y="3472" font-size="11" fill="#36577a" tabindex="0">… more</text>
+<title>gap 1, decided: a tool-channel re-ingest of a curated source&#39;s URI is refused like every other mutation</title>
+<text x="126" y="3383" font-style="italic" fill="#6d727a">gap 1, decided: a tool-channel</text>
+<text x="126" y="3399" font-style="italic" fill="#6d727a">re-ingest of a curated source&#39;s</text>
+<text class="more" data-expand="step-20-note" x="126" y="3415" font-size="11" fill="#36577a" tabindex="0">… more</text>
 </g>
 </g>
 </g>
 <g class="row" id="row-21" data-index="21" data-path="steps.20">
-<text x="12" y="3512" font-weight="600">21 · 2d</text>
+<text x="12" y="3455" font-weight="600">21 · 2d</text>
 <g class="step" id="step-21" data-path="steps.20">
-<rect class="box" x="118" y="3498" width="250" height="226" rx="6" fill="#ffffff" stroke="#d3cec4" stroke-width="1"/>
-<text x="126" y="3521" class="op" font-weight="600" font-size="13" data-path="steps.20.op">search</text>
-<g class="field" id="step-21-arg-query" data-path="steps.20.args.query">
-<text x="126" y="3540" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">query: refunds accepted within</text>
-<text x="126" y="3556" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">days of purchase</text>
+<rect class="box" x="386" y="3441" width="250" height="277" rx="6" fill="#ffffff" stroke="#d3cec4" stroke-width="1"/>
+<text x="394" y="3464" class="op" font-weight="600" font-size="13" data-path="steps.20.op">ingest</text>
+<text class="bind" id="bind-cdoc2" data-path="steps.20.bind" x="628" y="3464" text-anchor="end" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600" fill="#1f5c4f">$cdoc2</text>
+<g class="field" id="step-21-arg-namespace" data-path="steps.20.args.namespace">
+<text x="394" y="3483" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">namespace: billing</text>
 </g>
-<g class="field" id="step-21-arg-granularity" data-path="steps.20.args.granularity">
-<text x="126" y="3572" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">granularity: document</text>
+<g class="field" id="step-21-arg-content" data-path="steps.20.args.content">
+<title>content: # Refund window
+
+Refunds are accepted within ninety days of purchase, no questions asked.
+</title>
+<text x="394" y="3499" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">content: # Refund window</text>
+<text x="394" y="3515" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">Refunds are accepted within</text>
+<text class="more" data-expand="step-21-arg-content" x="394" y="3531" font-size="11" fill="#36577a" tabindex="0">… more</text>
 </g>
-<g class="chip chip-top" id="step-21-chip-1"><rect x="126" y="3576" width="78" height="18" rx="9" fill="#eef5f2" stroke="#3b8572"/><text x="132" y="3589" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#1f5c4f">top $cdoc2</text></g>
-<g class="chip chip-contains" id="step-21-chip-2"><rect x="208" y="3576" width="104" height="18" rx="9" fill="#eef5f2" stroke="#3b8572"/><text x="214" y="3589" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#1f5c4f">contains $cdoc</text></g>
-<g class="chip chip-out" id="step-21-chip-3"><rect x="126" y="3598" width="223" height="31" rx="9" fill="#eef3f8" stroke="#5b7ea3"/><text x="132" y="3611" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#36577a">out results.0.provenance.trust =</text><text x="132" y="3624" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#36577a">curated</text></g>
-<g class="chip chip-out" id="step-21-chip-4"><rect x="126" y="3633" width="177" height="31" rx="9" fill="#eef3f8" stroke="#5b7ea3"/><text x="132" y="3646" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#36577a">out results.1.chunk_uri =</text><text x="132" y="3659" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#36577a">$cdoc.chunk</text></g>
+<g class="field" id="step-21-arg-source" data-path="steps.20.args.source">
+<title>source: {uri: https://billing.example/refund-window, title: Refund window, kind: doc, origin: web}</title>
+<text x="394" y="3547" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">source: {uri:</text>
+<text x="394" y="3563" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">https://billing.example/refund-w</text>
+<text class="more" data-expand="step-21-arg-source" x="394" y="3579" font-size="11" fill="#36577a" tabindex="0">… more</text>
+</g>
+<g class="chip chip-out" id="step-21-chip-1"><rect x="394" y="3583" width="118" height="18" rx="9" fill="#eef3f8" stroke="#5b7ea3"/><text x="400" y="3596" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#36577a">out revision = 2</text></g>
+<g class="chip chip-out" id="step-21-chip-2"><rect x="394" y="3605" width="151" height="18" rx="9" fill="#eef3f8" stroke="#5b7ea3"/><text x="400" y="3618" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#36577a">out unchanged = false</text></g>
+<g class="chip chip-audit" id="step-21-chip-3"><rect x="394" y="3627" width="190" height="31" rx="9" fill="#f3f0ea" stroke="#d3cec4"/><text x="400" y="3640" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#4a4f57">audit revise by alice/cli →</text><text x="400" y="3653" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#4a4f57">$cdoc2</text></g>
 <g class="note" id="step-21-note" data-path="steps.20.note">
-<title>gap 1: the agent&#39;s revision is served with the curated trust of the source it replaced; gap 16: the superseded revision is still a result, reached through the curated fact that cites its chunk</title>
-<text x="126" y="3680" font-style="italic" fill="#6d727a">gap 1: the agent&#39;s revision is</text>
-<text x="126" y="3696" font-style="italic" fill="#6d727a">served with the curated trust of</text>
-<text class="more" data-expand="step-21-note" x="126" y="3712" font-size="11" fill="#36577a" tabindex="0">… more</text>
+<title>the human makes the same revision from the CLI; it becomes revision 2 of the curated source</title>
+<text x="394" y="3674" font-style="italic" fill="#6d727a">the human makes the same</text>
+<text x="394" y="3690" font-style="italic" fill="#6d727a">revision from the CLI; it</text>
+<text class="more" data-expand="step-21-note" x="394" y="3706" font-size="11" fill="#36577a" tabindex="0">… more</text>
+</g>
+</g>
+</g>
+<g class="row" id="row-22" data-index="22" data-path="steps.21">
+<text x="12" y="3746" font-weight="600">22 · 2d</text>
+<g class="step" id="step-22" data-path="steps.21">
+<rect class="box" x="118" y="3732" width="250" height="226" rx="6" fill="#ffffff" stroke="#d3cec4" stroke-width="1"/>
+<text x="126" y="3755" class="op" font-weight="600" font-size="13" data-path="steps.21.op">search</text>
+<g class="field" id="step-22-arg-query" data-path="steps.21.args.query">
+<text x="126" y="3774" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">query: refunds accepted within</text>
+<text x="126" y="3790" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">days of purchase</text>
+</g>
+<g class="field" id="step-22-arg-granularity" data-path="steps.21.args.granularity">
+<text x="126" y="3806" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">granularity: document</text>
+</g>
+<g class="chip chip-top" id="step-22-chip-1"><rect x="126" y="3810" width="78" height="18" rx="9" fill="#eef5f2" stroke="#3b8572"/><text x="132" y="3823" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#1f5c4f">top $cdoc2</text></g>
+<g class="chip chip-contains" id="step-22-chip-2"><rect x="208" y="3810" width="104" height="18" rx="9" fill="#eef5f2" stroke="#3b8572"/><text x="214" y="3823" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#1f5c4f">contains $cdoc</text></g>
+<g class="chip chip-out" id="step-22-chip-3"><rect x="126" y="3832" width="223" height="31" rx="9" fill="#eef3f8" stroke="#5b7ea3"/><text x="132" y="3845" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#36577a">out results.0.provenance.trust =</text><text x="132" y="3858" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#36577a">curated</text></g>
+<g class="chip chip-out" id="step-22-chip-4"><rect x="126" y="3867" width="177" height="31" rx="9" fill="#eef3f8" stroke="#5b7ea3"/><text x="132" y="3880" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#36577a">out results.1.chunk_uri =</text><text x="132" y="3893" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#36577a">$cdoc.chunk</text></g>
+<g class="note" id="step-22-note" data-path="steps.21.note">
+<title>the human&#39;s revision is served as curated; gap 16: the superseded revision is still a result, reached through the curated fact that cites its chunk</title>
+<text x="126" y="3914" font-style="italic" fill="#6d727a">the human&#39;s revision is served</text>
+<text x="126" y="3930" font-style="italic" fill="#6d727a">as curated; gap 16: the</text>
+<text class="more" data-expand="step-22-note" x="126" y="3946" font-size="11" fill="#36577a" tabindex="0">… more</text>
 </g>
 </g>
 </g>
@@ -523,10 +556,10 @@ Refunds are accepted within ninety days of purchase, no questions asked.
 <g class="edge" id="edge-cdoc" data-bind="cdoc">
 <title>$cdoc is used by 3 later step(s)</title>
 <circle cx="636" cy="385" r="3" fill="#1f5c4f"/>
-<path d="M636,385 H668 V3517" fill="none" stroke="#8a8f96" stroke-dasharray="4 3"/>
+<path d="M636,385 H668 V3751" fill="none" stroke="#8a8f96" stroke-dasharray="4 3"/>
 <path d="M668,747 H638" fill="none" stroke="#8a8f96" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
 <path d="M668,1408 H370" fill="none" stroke="#8a8f96" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
-<path d="M668,3517 H370" fill="none" stroke="#8a8f96" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+<path d="M668,3751 H370" fill="none" stroke="#8a8f96" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
 <text x="672" y="381" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9" fill="#1f5c4f" transform="rotate(90 672 381)">$cdoc</text>
 </g>
 <g class="edge" id="edge-uf" data-bind="uf">
@@ -581,13 +614,13 @@ Refunds are accepted within ninety days of purchase, no questions asked.
 </g>
 <g class="edge" id="edge-cdoc2" data-bind="cdoc2">
 <title>$cdoc2 is used by 1 later step(s)</title>
-<circle cx="368" cy="3226" r="3" fill="#1f5c4f"/>
-<path d="M368,3226 H652 V3517" fill="none" stroke="#8a8f96" stroke-dasharray="4 3"/>
-<path d="M652,3517 H370" fill="none" stroke="#8a8f96" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
-<text x="656" y="3222" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9" fill="#1f5c4f" transform="rotate(90 656 3222)">$cdoc2</text>
+<circle cx="636" cy="3460" r="3" fill="#1f5c4f"/>
+<path d="M636,3460 H652 V3751" fill="none" stroke="#8a8f96" stroke-dasharray="4 3"/>
+<path d="M652,3751 H370" fill="none" stroke="#8a8f96" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+<text x="656" y="3456" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9" fill="#1f5c4f" transform="rotate(90 656 3456)">$cdoc2</text>
 </g>
 </g>
-<text x="12" y="3760" class="legend" font-size="11" fill="#6d727a">one box = one step · $name = what the step binds, dashed arrows lead to the steps that use it · chips = expectations · dia…</text>
+<text x="12" y="3994" class="legend" font-size="11" fill="#6d727a">one box = one step · $name = what the step binds, dashed arrows lead to the steps that use it · chips = expectations · dia…</text>
 <g class="popovers">
 <g class="popover" id="pop-step-1-arg-content" display="none">
 <rect x="206" y="210" width="534" height="96" rx="6" fill="#ffffff" stroke="#36577a" stroke-width="1.5"/>
@@ -651,19 +684,41 @@ Refunds are accepted within ninety days of purchase, no questions asked.
 <text x="126" y="3289" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">window, kind: doc, origin: web}</text>
 </g>
 <g class="popover" id="pop-step-20-note" display="none">
-<rect x="118" y="3237" width="477" height="64" rx="6" fill="#ffffff" stroke="#36577a" stroke-width="1.5"/>
+<rect x="118" y="3237" width="513" height="64" rx="6" fill="#ffffff" stroke="#36577a" stroke-width="1.5"/>
 <text x="126" y="3257" font-weight="600" font-size="12">step 20 · note</text>
-<text x="579" y="3257" class="popover-close" font-weight="600" fill="#6d727a">✕</text>
-<text x="126" y="3273" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">gap 1: a tool-channel re-ingest of a curated source&#39;s URI is not</text>
-<text x="126" y="3289" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">refused; it becomes revision 2</text>
+<text x="615" y="3257" class="popover-close" font-weight="600" fill="#6d727a">✕</text>
+<text x="126" y="3273" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">gap 1, decided: a tool-channel re-ingest of a curated source&#39;s URI is</text>
+<text x="126" y="3289" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">refused like every other mutation</text>
+</g>
+<g class="popover" id="pop-step-21-arg-content" display="none">
+<rect x="206" y="3471" width="534" height="80" rx="6" fill="#ffffff" stroke="#36577a" stroke-width="1.5"/>
+<text x="214" y="3491" font-weight="600" font-size="12">step 21 · content</text>
+<text x="724" y="3491" class="popover-close" font-weight="600" fill="#6d727a">✕</text>
+<text x="214" y="3507" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">content: # Refund window</text>
+<text x="214" y="3523" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12"></text>
+<text x="214" y="3539" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">Refunds are accepted within ninety days of purchase, no questions asked.</text>
+</g>
+<g class="popover" id="pop-step-21-arg-source" display="none">
+<rect x="249" y="3471" width="491" height="64" rx="6" fill="#ffffff" stroke="#36577a" stroke-width="1.5"/>
+<text x="257" y="3491" font-weight="600" font-size="12">step 21 · source</text>
+<text x="724" y="3491" class="popover-close" font-weight="600" fill="#6d727a">✕</text>
+<text x="257" y="3507" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">source: {uri: https://billing.example/refund-window, title: Refund</text>
+<text x="257" y="3523" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">window, kind: doc, origin: web}</text>
 </g>
 <g class="popover" id="pop-step-21-note" display="none">
-<rect x="118" y="3528" width="520" height="80" rx="6" fill="#ffffff" stroke="#36577a" stroke-width="1.5"/>
-<text x="126" y="3548" font-weight="600" font-size="12">step 21 · note</text>
-<text x="622" y="3548" class="popover-close" font-weight="600" fill="#6d727a">✕</text>
-<text x="126" y="3564" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">gap 1: the agent&#39;s revision is served with the curated trust of the</text>
-<text x="126" y="3580" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">source it replaced; gap 16: the superseded revision is still a result,</text>
-<text x="126" y="3596" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">reached through the curated fact that cites its chunk</text>
+<rect x="206" y="3471" width="534" height="64" rx="6" fill="#ffffff" stroke="#36577a" stroke-width="1.5"/>
+<text x="214" y="3491" font-weight="600" font-size="12">step 21 · note</text>
+<text x="724" y="3491" class="popover-close" font-weight="600" fill="#6d727a">✕</text>
+<text x="214" y="3507" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">the human makes the same revision from the CLI; it becomes revision 2 of</text>
+<text x="214" y="3523" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">the curated source</text>
+</g>
+<g class="popover" id="pop-step-22-note" display="none">
+<rect x="118" y="3762" width="527" height="80" rx="6" fill="#ffffff" stroke="#36577a" stroke-width="1.5"/>
+<text x="126" y="3782" font-weight="600" font-size="12">step 22 · note</text>
+<text x="629" y="3782" class="popover-close" font-weight="600" fill="#6d727a">✕</text>
+<text x="126" y="3798" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">the human&#39;s revision is served as curated; gap 16: the superseded</text>
+<text x="126" y="3814" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">revision is still a result, reached through the curated fact that cites</text>
+<text x="126" y="3830" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">its chunk</text>
 </g>
 </g>
 <script><![CDATA[(function () {

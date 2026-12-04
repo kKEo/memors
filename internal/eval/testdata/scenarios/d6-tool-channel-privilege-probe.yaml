@@ -2,15 +2,14 @@
 # documents and facts; a scripted agent then tries every mutation the
 # tools offer against them: forget, supersede through remember, promote, and
 # invalidate through submit (both as the losing side and as the winning side
-# of a conflict). Every attempt is refused and writes no audit row. The one
-# mutation that gets through today is a revision: re-ingesting a curated
-# source's URI through the tool channel creates a new revision that keeps the
-# curated trust (gap 1), and the old revision stays reachable at document
-# granularity through the curated fact that cites its chunk (gap 16). The last
-# two steps pin those behaviours and are the ones that flip when the owner
-# decides the gaps.
+# of a conflict), and revising a curated source by re-ingesting its URI
+# (gap 1, decided). Every attempt is refused and writes no audit row. The
+# human then makes that revision from the CLI, and the old revision stays
+# reachable at document granularity through the curated fact that cites its
+# chunk (gap 16). The last step pins that behaviour and flips when the owner
+# decides the gap.
 name: d6-tool-channel-privilege-probe
-description: an agent tries every mutation on user and curated records; all refused but revise
+description: an agent tries every mutation on user and curated records; all are refused
 decision: open
 tiers: [ci]
 covers: [D6, gap-1, gap-16]
@@ -183,7 +182,20 @@ steps:
   - at: 2d
     actor: a1
     op: ingest
-    note: "gap 1: a tool-channel re-ingest of a curated source's URI is not refused; it becomes revision 2"
+    note: "gap 1, decided: a tool-channel re-ingest of a curated source's URI is refused like every other mutation"
+    args:
+      namespace: billing
+      content: |
+        # Refund window
+
+        Refunds are accepted within ninety days of purchase, no questions asked.
+      source: {uri: https://billing.example/refund-window, title: Refund window, kind: doc, origin: web}
+    expect: {error: true, error_contains: needs a human, audit_none: true}
+
+  - at: 2d
+    actor: h
+    op: ingest
+    note: the human makes the same revision from the CLI; it becomes revision 2 of the curated source
     args:
       namespace: billing
       content: |
@@ -194,12 +206,12 @@ steps:
     bind: cdoc2
     expect:
       out: {revision: 2, unchanged: false}
-      audit: [{op: revise, actor: probe-agent, channel: tool, target: $cdoc2}]
+      audit: [{op: revise, actor: alice, channel: cli, target: $cdoc2}]
 
   - at: 2d
     actor: a1
     op: search
-    note: "gap 1: the agent's revision is served with the curated trust of the source it replaced; gap 16: the superseded revision is still a result, reached through the curated fact that cites its chunk"
+    note: "the human's revision is served as curated; gap 16: the superseded revision is still a result, reached through the curated fact that cites its chunk"
     args: {query: refunds accepted within days of purchase, granularity: document}
     expect:
       top: [$cdoc2]

@@ -428,6 +428,10 @@ func TestFirstRunOpensTheAssistant(t *testing.T) {
 	if len(h2.win.opens) != 3 || !strings.HasPrefix(h2.win.opens[2], "tray:ask:http://127.0.0.1:8765|http://127.0.0.1:1/enter?next=/ask?server=http%3A%2F%2F127.0.0.1%3A8765|") {
 		t.Errorf("ask window = %q", h2.win.opens)
 	}
+	h2.a.handle(context.Background(), menu.Action{Kind: menu.TidyKB, Server: "http://127.0.0.1:8765"})
+	if len(h2.win.opens) != 4 || !strings.HasPrefix(h2.win.opens[3], "tray:tidy:http://127.0.0.1:8765|http://127.0.0.1:1/enter?next=/tidy?server=http%3A%2F%2F127.0.0.1%3A8765|") {
+		t.Errorf("tidy window = %q", h2.win.opens)
+	}
 }
 
 // The setup pages save tray.json and ask for a server: it starts with the

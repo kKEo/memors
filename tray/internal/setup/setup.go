@@ -106,6 +106,19 @@ type Deps struct {
 	// AppBundle is the MemoRS Tray.app to update in place, or why it
 	// cannot be (installer.ErrNotUpdatable).
 	AppBundle func() (string, error)
+	// Job has Claude Code do a piece of work in a running server's
+	// knowledge base with a named set of its tools (*ask.Runner): the
+	// Tidy window's compaction and learning. Nil leaves the Tidy window
+	// without them.
+	Job func(ctx context.Context, srv ask.Server, j ask.Job, progress func(ask.Event)) (ask.Answer, error)
+	// PickFolder asks the person for a folder with the system's panel,
+	// and waits for the answer; false when they cancelled. Nil leaves
+	// the Tidy settings with a path to type.
+	PickFolder func(message string) (string, bool)
+	// KB runs memors-mcp (bin) for one knowledge base, with env from
+	// tray.json: what the Tidy window does on the person's behalf
+	// (*kbcli.Client). Nil disables the Tidy window.
+	KB func(bin, kb string, env map[string]string) KB
 }
 
 // cookieName holds the secret once a window has come in.
@@ -124,6 +137,8 @@ type Server struct {
 	trayJob  *trayJob
 	asks     map[string]*conversation // Ask windows, by server key
 	asklog   *asklog.Log              // every question asked, on disk
+	tidyLock map[string]bool          // knowledge bases the Tidy window is changing now, by name
+	tidyRuns map[string]*tidyRun      // each knowledge base's current or last run, by name
 	latest   *installer.Release
 	latestAt time.Time
 }
@@ -199,6 +214,7 @@ func (s *Server) Handler() http.Handler {
 	app.HandleFunc("GET /settings", s.settingsPage)
 	app.HandleFunc("POST /settings", s.saveSettings)
 	app.HandleFunc("POST /settings/open", s.openFromSettings)
+	app.HandleFunc("POST /settings/folder", s.chooseFolder)
 	app.HandleFunc("GET /settings/server/new", s.newServerPage)
 	app.HandleFunc("POST /settings/server", s.addServer)
 	app.HandleFunc("GET /settings/server/added", s.serverAdded)
@@ -230,6 +246,18 @@ func (s *Server) Handler() http.Handler {
 	app.HandleFunc("GET /ask/log", s.askLogPage)
 	app.HandleFunc("POST /ask/log/clear", s.askLogClear)
 	app.HandleFunc("POST /ask/log/open", s.askLogOpen)
+	app.HandleFunc("GET /tidy", s.tidyPage)
+	app.HandleFunc("POST /tidy/scan", s.tidyScan)
+	app.HandleFunc("GET /tidy/compact", s.tidyCompactPage)
+	app.HandleFunc("POST /tidy/compact", s.tidyCompactStart)
+	app.HandleFunc("POST /tidy/stop", s.tidyStop)
+	app.HandleFunc("GET /tidy/documents", s.tidyDocsPage)
+	app.HandleFunc("POST /tidy/documents", s.tidyDocsStart)
+	app.HandleFunc("POST /tidy/documents/gone", s.tidyGoneFile)
+	app.HandleFunc("GET /tidy/decisions", s.tidyDecisionsPage)
+	app.HandleFunc("POST /tidy/decide", s.tidyDecide)
+	app.HandleFunc("GET /tidy/promote", s.tidyPromotePage)
+	app.HandleFunc("POST /tidy/promote", s.tidyPromote)
 	app.HandleFunc("GET /connect", s.connectChoose)
 	app.HandleFunc("GET /connect/{agent}", s.connectStep)
 	app.HandleFunc("POST /connect/copy", s.connectCopy)
@@ -317,9 +345,10 @@ var funcs = template.FuncMap{
 		}
 		return done * 100 / total
 	},
-	"tilde": tilde,
-	"inc":   func(i int) int { return i + 1 },
-	"dec":   func(i int) int { return i - 1 },
+	"tilde":    tilde,
+	"tidyLink": func(path, server, ns string) string { return tidyURL(path, server, ns) },
+	"inc":      func(i int) int { return i + 1 },
+	"dec":      func(i int) int { return i - 1 },
 	"dict": func(kv ...any) map[string]any { // pairs: "key", value, ...
 		m := map[string]any{}
 		for i := 0; i+1 < len(kv); i += 2 {

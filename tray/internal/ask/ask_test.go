@@ -393,3 +393,78 @@ echo '{"result":"# The write-up","is_error":false,"num_turns":1,"total_cost_usd"
 		t.Error("summarized an empty conversation")
 	}
 }
+
+// A job gets the tools it names and no other: the rest of the server's
+// tools are denied by name, and promote and forget whatever it names.
+func TestJobArgsNarrowTheTools(t *testing.T) {
+	j := Job{System: "write pages", Prompt: "go", Tools: []string{"compact", "submit", "read", "search", "promote", "forget", "bash", "submit"}}
+	args := JobArgs("/x/mcp.json", j, Options{Model: "sonnet", MaxTurns: 60, MaxBudgetUSD: 2})
+	for _, want := range [][]string{
+		{"--allowedTools", "mcp__memors__search,mcp__memors__read,mcp__memors__compact,mcp__memors__submit"},
+		{"--disallowedTools", "mcp__memors__ingest,mcp__memors__remember,mcp__memors__forget,mcp__memors__promote,mcp__memors__explore,mcp__memors__inquire,mcp__memors__status"},
+		{"--system-prompt", "write pages"}, {"--model", "sonnet"}, {"--max-turns", "60"}, {"--max-budget-usd", "2"},
+		{"--setting-sources", ""}, {"--strict-mcp-config"}, {"--tools", ""}, {"--disable-slash-commands"}, // isolated as Ask is
+	} {
+		if i := slices.Index(args, want[0]); i < 0 || (len(want) > 1 && (i+1 >= len(args) || args[i+1] != want[1])) {
+			t.Errorf("args lack %q: %q", want, args)
+		}
+	}
+	if args[len(args)-1] != "go" {
+		t.Errorf("the prompt must come last: %q", args)
+	}
+	if slices.Contains(args, "mcp__memors__*") {
+		t.Errorf("a job got every tool: %q", args)
+	}
+	// Every tool of the server is on exactly one of the two lists.
+	allow := strings.Split(args[slices.Index(args, "--allowedTools")+1], ",")
+	deny := strings.Split(args[slices.Index(args, "--disallowedTools")+1], ",")
+	if len(allow)+len(deny) != len(MemorsTools) {
+		t.Errorf("allow %q and deny %q do not cover %q", allow, deny, MemorsTools)
+	}
+	// A job that names nothing can call nothing.
+	none := JobArgs("/x/mcp.json", Job{Prompt: "go"}, Options{Model: "sonnet"})
+	if got := none[slices.Index(none, "--allowedTools")+1]; got != "" {
+		t.Errorf("a job with no tools is allowed %q", got)
+	}
+}
+
+// Job runs claude with the job's own model and limits, signed in as Ask.
+func TestJob(t *testing.T) {
+	dir := t.TempDir()
+	bin := fakeClaude(t, `printf '%s\n' "$@" > "`+dir+`/args"
+echo "$ANTHROPIC_API_KEY" > "`+dir+`/key"
+echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__memors__submit","input":{"item_id":"7","title":"Quorum"}}]}}'
+echo '{"type":"result","subtype":"success","is_error":false,"result":"Wrote 1 page.","num_turns":4,"total_cost_usd":0.25}'
+`)
+	r := &Runner{Env: []string{"PATH=" + os.Getenv("PATH")}, Options: func() (Options, error) {
+		return Options{Binary: bin, Auth: "api_key", Secret: "sk-ask", Model: "haiku", MaxTurns: 12, MaxBudgetUSD: 0.1, Instructions: "ask only"}, nil
+	}}
+	var events []Event
+	a, err := r.Job(context.Background(), Server{URL: "http://127.0.0.1:8765"},
+		Job{Name: "compact", System: "write pages", Prompt: "go", Tools: []string{"compact", "submit"}, Model: "sonnet", MaxTurns: 60, Timeout: time.Minute, MaxBudgetUSD: 2},
+		func(e Event) { events = append(events, e) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Text != "Wrote 1 page." || !a.CostKnown || a.Cost != 0.25 || a.Model != "sonnet" || a.MaxTurns != 60 || a.MaxBudgetUSD != 2 || a.Instructions {
+		t.Errorf("answer = %+v", a)
+	}
+	if len(events) != 1 || events[0].Tool != "submit" || events[0].Detail != "Quorum" {
+		t.Errorf("events = %+v", events)
+	}
+	args, _ := os.ReadFile(filepath.Join(dir, "args"))
+	for _, want := range []string{"--model\nsonnet\n", "--max-turns\n60\n", "--max-budget-usd\n2\n", "--allowedTools\nmcp__memors__compact,mcp__memors__submit\n"} {
+		if !strings.Contains(string(args), want) {
+			t.Errorf("claude was not run with %q:\n%s", want, args)
+		}
+	}
+	if strings.Contains(string(args), "ask only") || strings.Contains(string(args), "haiku") {
+		t.Errorf("the job ran with Ask's model or instructions:\n%s", args)
+	}
+	if key, _ := os.ReadFile(filepath.Join(dir, "key")); strings.TrimSpace(string(key)) != "sk-ask" {
+		t.Errorf("the job did not sign in as Ask does: %q", key)
+	}
+	if _, err := r.Job(context.Background(), Server{URL: "http://x"}, Job{Prompt: "go"}, nil); err == nil {
+		t.Error("a job without a model ran")
+	}
+}

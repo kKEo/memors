@@ -149,3 +149,43 @@ func TestUpdateAndSaveIf(t *testing.T) {
 		t.Error("Revision of a missing file")
 	}
 }
+
+// The Tidy settings default sensibly, are left out of tray.json when all
+// defaults, and refuse what would not work.
+func TestTidySettings(t *testing.T) {
+	var c Config
+	ts := c.TidySettings()
+	if !ts.IsZero() || ts.ModelName() != DefaultTidyModel || ts.Turns() != DefaultTidyTurns || ts.Timeout() != DefaultTidyTimeout ||
+		ts.MaxRounds() != DefaultTidyRounds || ts.Budget() != DefaultTidyBudget {
+		t.Fatalf("defaults = %+v", ts)
+	}
+	ok := Tidy{Model: "opus", Rounds: 3, MaxBudgetUSD: 1.5, Folders: []Folder{
+		{KB: "work", Path: "/Users/me/Notes", Namespace: "notes", Tags: []string{"mine"}},
+		{KB: "home", Path: "/Users/me/Notes"},
+	}}
+	if err := (&Config{Tidy: &ok}).Validate(); err != nil {
+		t.Fatalf("a good Tidy is refused: %v", err)
+	}
+	if ok.ModelName() != "opus" || ok.MaxRounds() != 3 || ok.Budget() != 1.5 || len(ok.FoldersOf("work")) != 1 || ok.Folders[1].NS() != "default" {
+		t.Errorf("accessors on %+v", ok)
+	}
+	for name, bad := range map[string]Tidy{
+		"model":          {Model: "not a model"},
+		"effort":         {Effort: "extreme"},
+		"turns":          {MaxTurns: MaxTidyTurns + 1},
+		"timeout":        {TimeoutSeconds: 5},
+		"rounds":         {Rounds: MaxTidyRounds + 1},
+		"budget":         {MaxBudgetUSD: -1},
+		"relative path":  {Folders: []Folder{{KB: "work", Path: "Notes"}}},
+		"unclean path":   {Folders: []Folder{{KB: "work", Path: "/Users/me/../Notes"}}},
+		"kb name":        {Folders: []Folder{{KB: "no/good", Path: "/n"}}},
+		"namespace":      {Folders: []Folder{{KB: "work", Path: "/n", Namespace: "has space"}}},
+		"tag":            {Folders: []Folder{{KB: "work", Path: "/n", Tags: []string{"a,b"}}}},
+		"listed twice":   {Folders: []Folder{{KB: "work", Path: "/n"}, {KB: "work", Path: "/n"}}},
+		"long directive": {Instructions: strings.Repeat("x", MaxAskInstructions+1)},
+	} {
+		if err := (&Config{Tidy: &bad}).Validate(); err == nil {
+			t.Errorf("%s: %+v was accepted", name, bad)
+		}
+	}
+}

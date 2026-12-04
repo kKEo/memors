@@ -5,6 +5,35 @@ All notable changes. Tags follow semantic versioning; each tag has an eval repor
 
 ## [Unreleased]
 
+- **MemoRS Tray**: a new window, **Tidy Up the Knowledge Base…**, in a running server's
+  submenu. **Compact** has Claude Code write the missing and stale pages and the book, in
+  rounds, within a budget, with each step shown as it happens. **Decisions** shows
+  contradictions, possible merges and duplicates side by side for you to settle. **Documents**
+  stores your own folders as yours, then has Claude read what is new and record facts and
+  notes. **Promote** lists what agents recorded, with its evidence, for you to vouch for. What
+  you do goes through the memors-mcp command line (the human channel); what Claude does goes
+  through the server's tools, with only the tools each job needs and never `promote` or
+  `forget`. Settings gains a **Tidy** tab with the folders, the model and the limits
+  (`tidy.*` in `tray.json`), and a **Choose…** button that opens the system's folder panel.
+  The menu item shows the number of open work items, and the Ask history shows what tidying
+  cost.
+- **Ingest**: a file ingested from the CLI is now known by its path (`file://<absolute path>`),
+  so `memors-mcp ingest <dir>` can be run again and stores only what changed. Before, every run
+  stored every file again. A file stored without its path keeps its one copy: the next ingest of
+  the same content names that source. New flags: `--tags`, `--ext md,txt` for the files a
+  directory gives, `--keep-going`, `--max-bytes`, and `--json` for one line per file. Folders
+  whose name starts with a dot are skipped.
+- **Trust**: a tool call can no longer revise a `user` or `curated` document. A revision keeps
+  its source's trust, so the `ingest` tool is refused there and says it needs a human, as
+  `forget` is; the CLI still revises anything. This closes gap 1 of the scenario catalogue.
+- **Trust**: `memors-mcp trust promote` and `demote` take several addresses, with
+  `--if-trust agent` to leave other records alone and `--json` for a result per address.
+  `memors-mcp facts ls` gains `--trust`, `--limit`, `--offset` and `--evidence`.
+- **Compaction**: `memors-mcp compact --no-scan` lists the open work items without writing any,
+  `--kinds` now also filters the listing, `--evidence` adds the passages behind conflict items,
+  and `memors-mcp submit --json` prints its report as JSON. A new read-only command,
+  `memors-mcp tidy`, counts what is left per namespace: open items, lint findings and facts by
+  trust. `/live.json` gains `open_work`, the number of open work items.
 - **Compaction**: `memors-mcp compact --model <name>` names the model an executor writes with,
   in place of `MEMORS_OLLAMA_MODEL`, `MEMORS_OPENAI_MODEL` or `MEMORS_CLAUDE_MODEL` (on
   `claude-foundry`, the deployment name). It needs `--executor`.

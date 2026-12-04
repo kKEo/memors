@@ -138,6 +138,14 @@ the settings pages never undo each other.
 | `ask.max_budget_usd` | Stop a question at this cost (`--max-budget-usd`). Default: no limit |
 | `ask.instructions` | Text added to the end of the system prompt, up to 4000 bytes |
 | `ask.env` | Extra environment for Claude Code only. Applied last, so it wins over what `ask.auth` sets |
+| `tidy.model` | Claude Code's `--model` for **Tidy Up the Knowledge Base…**. Default: `sonnet` |
+| `tidy.effort` | Claude Code's `--effort` for tidying. Default: the model's own |
+| `tidy.max_turns` | Steps per round, 1–300 (default 60) |
+| `tidy.timeout_seconds` | Time limit of one round, 60–3600 (default 900) |
+| `tidy.rounds` | Rounds per run, 1–50 (default 10) |
+| `tidy.max_budget_usd` | A run stops once its rounds cost this much, up to 1000 (default 5). A run always has a budget |
+| `tidy.instructions` | Text added to the end of the tidying system prompts, up to 4000 bytes |
+| `tidy.folders[]` | Folders of the user's own documents: `kb`, `path` (absolute), `namespace` (default `default`), `tags` |
 | `servers[].kb` | Knowledge-base name (`MEMORS_KB`) |
 | `servers[].addr` | Loopback `host:port`. Assigned from 8765–8799 when you first start the knowledge base from the menu |
 | `servers[].auth` | `none` (default) or `token` (`<MEMORS_HOME>/http-token`) |
@@ -219,6 +227,58 @@ For an LLM gateway, leave `ask.auth` out and put `ANTHROPIC_BASE_URL` and
 }
 ```
 
+## Tidy: two channels
+
+**Tidy Up the Knowledge Base…** reaches the knowledge base through two channels, and never
+mixes them:
+
+| What | Channel | Why |
+|---|---|---|
+| Counts, open items, facts to review | `memors-mcp tidy --json`, `compact --no-scan --json --evidence`, `facts ls --trust agent --evidence --json` | Read-only |
+| Looking for new work | `memors-mcp compact --json` | Writes work items |
+| A decision | `memors-mcp submit <id> --keep\|--accept\|--reject\|--skip --json` | Channel `cli`: may retire a `user` or `curated` fact |
+| A promotion | `memors-mcp trust promote <uri>... --to user --if-trust agent --json` | Channel `cli`: only a human raises trust |
+| Storing a folder | `memors-mcp ingest <dir> --ns … --ext md,markdown,txt --max-bytes 2097152 --keep-going --json` | Channel `cli`: trust `user` |
+| Forgetting a deleted file | `memors-mcp forget <memo://doc/…> --reason …` | Channel `cli` |
+| Writing pages, notes and facts | `claude -p` with the server's `/mcp` | Channel `tool`: trust `agent` |
+
+The command line runs with `MEMORS_HOME`, `MEMORS_KB` and the `env` of `tray.json` for that
+server, so it embeds with the same model the server does. It opens the knowledge-base file
+next to the running server, as any `memors-mcp` command does. MemoRS Tray runs one such
+change at a time per knowledge base.
+
+Three guards apply before anything is changed:
+
+- The server's `kb_path` in `/live.json` must be `<MEMORS_HOME>/kb/<name>.db`. A server that
+  serves another file under that name cannot be tidied from the app.
+- The server's version must equal the installed memors-mcp's. A newer command line would
+  migrate the file under a running older server, so the window is read-only until the server
+  is restarted.
+- While a run works on a knowledge base, decisions, promotions and storing are refused.
+
+Claude Code runs as it does for Ask (below), with the same sign-in, and with two differences:
+the model and limits come from the `tidy` keys, and it gets a named set of the server's tools.
+Every other tool of the server is denied by name with `--disallowedTools`:
+
+| Job | `--allowedTools` |
+|---|---|
+| Compact | `compact`, `submit`, `read`, `search` |
+| Reading your documents | `search`, `read`, `ingest`, `remember` |
+
+`promote` and `forget` are in neither list and cannot be added. A tool-channel `ingest` cannot
+revise a `user` document either: the server refuses it (see
+[Trust administration](../lifecycle/trust.md)).
+
+A run is a loop MemoRS Tray drives: each round is a fresh `claude -p`, with what is left of
+the run's budget as its `--max-budget-usd`. Between rounds it lists what is left with the
+command line. Each round is one entry in the Ask history, of kind `compact` or `learn`, with
+the run's id as its `conversation`.
+
+`$MEMORS_HOME/tidy/<kb>.json` (0600) is the ledger of stored files: for each path, the folder
+and namespace, the `memo://doc/` address and revision last stored, and the revision Claude has
+read. Deleting it loses nothing in the knowledge base: the next store reports every file as
+unchanged and Claude reads them again.
+
 ## Updates
 
 With `check_updates` on, MemoRS Tray requests `releases/latest` a minute after it starts and
@@ -266,6 +326,7 @@ useless once it is used.
 |---|---|
 | `$MEMORS_HOME/tray.json` | Settings (above) |
 | `$MEMORS_HOME/ask-log.jsonl` | The Ask history (0600): one JSON object per question asked with **Ask the Knowledge Base…** (see Ask history above) |
+| `$MEMORS_HOME/tidy/<kb>.json` | The files **Tidy Up the Knowledge Base…** stored from the user's folders, and how far Claude has read them (see Tidy above) |
 | `$MEMORS_HOME/tray.lock` | Held while MemoRS Tray runs; a second copy refuses to start |
 | `$MEMORS_HOME/logs/tray.log` | MemoRS Tray's own log (login codes are redacted) |
 | `$MEMORS_HOME/logs/serve-<kb>.log` | Output of the servers MemoRS Tray started |

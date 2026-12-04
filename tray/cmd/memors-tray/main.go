@@ -29,6 +29,7 @@ import (
 	"github.com/kKEo/memors/tray/internal/home"
 	"github.com/kKEo/memors/tray/internal/icon"
 	"github.com/kKEo/memors/tray/internal/installer"
+	"github.com/kKEo/memors/tray/internal/kbcli"
 	"github.com/kKEo/memors/tray/internal/locate"
 	"github.com/kKEo/memors/tray/internal/loginitem"
 	"github.com/kKEo/memors/tray/internal/macwin"
@@ -101,6 +102,14 @@ func run() int {
 	}
 	asker := &ask.Runner{Env: os.Environ(), Logf: logf, Options: func() (ask.Options, error) { return ask.Load(homeDir) }}
 	pages, err := setup.Start(setup.Deps{
+		PickFolder: func(message string) (string, bool) {
+			userHome, _ := os.UserHomeDir()
+			return macwin.Init(debug).ChooseFolder(message, userHome)
+		},
+		KB: func(bin, kb string, env map[string]string) setup.KB {
+			return &kbcli.Client{Bin: bin, Home: homeDir, KB: kb, Base: os.Environ(), Env: env}
+		},
+		Job:        asker.Job,
 		Ask:        asker.Ask,
 		Summarize:  asker.Summarize,
 		FindClaude: ask.Binary,

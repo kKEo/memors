@@ -3,7 +3,6 @@ package setup
 import (
 	"context"
 	"errors"
-	"html"
 	"html/template"
 	"io"
 	"net/http"
@@ -132,12 +131,39 @@ func (s step) Verb() string {
 		return "Exploring"
 	case "status":
 		return "Checking what the knowledge base holds"
+	case "compact":
+		return "Looking for what needs writing"
+	case "submit":
+		return "Submitting"
+	case "ingest":
+		if s.Detail == "" {
+			return "Storing a note"
+		}
+		return "Storing"
+	case "remember":
+		if s.Detail == "" {
+			return "Recording a fact"
+		}
+		return "Recording"
+	case markRound, markNote, markFile:
+		return ""
 	}
 	return "Using " + s.Tool
 }
 
+// The marks are not tool calls but what a Tidy run says about itself,
+// shown in the same list: the start of a round, a remark, a file stored.
+const (
+	markRound = "#round"
+	markNote  = "#note"
+	markFile  = "#file"
+)
+
+// Mark reports whether the step is a remark of the run, not a tool call.
+func (s step) Mark() bool { return strings.HasPrefix(s.Tool, "#") }
+
 // Quoted reports whether Detail is words (a search), not an address.
-func (s step) Quoted() bool { return s.Tool == "search" }
+func (s step) Quoted() bool { return s.Tool == "search" || s.Tool == "remember" }
 
 // liveTurn is a question on its way to an answer.
 type liveTurn struct {
@@ -152,10 +178,7 @@ type liveTurn struct {
 	// names the memories the summarized answers cite.
 	summary *ask.Summary
 	titles  map[string]string
-	cancel  context.CancelFunc
-	events  []ask.Event
-	changed chan struct{} // closed, and replaced, at every event
-	done    chan struct{} // closed once the exchange is in the history
+	stream  // what claude has done so far; done closes once the exchange is in the history
 }
 
 // starters are the questions an empty conversation offers; any knowledge
@@ -282,7 +305,7 @@ func (s *Server) askPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if lt != nil {
-		if !s.follow(w, r, lt) {
+		if !s.follow(w, r, &lt.stream) {
 			return // the window went away; claude carries on
 		}
 		s.mu.Lock()
@@ -306,78 +329,6 @@ func (s *Server) part(w io.Writer, name string, p page) bool {
 		return false
 	}
 	return true
-}
-
-// follow appends what claude does for lt to the page as it happens, and
-// returns once the turn is over; false when the window stopped reading.
-func (s *Server) follow(w http.ResponseWriter, r *http.Request, lt *liveTurn) bool {
-	rc := http.NewResponseController(w)
-	next, draft := 0, false
-	for {
-		s.mu.Lock()
-		events := lt.events[next:]
-		changed := lt.changed
-		s.mu.Unlock()
-		next += len(events)
-		var b strings.Builder
-		for _, e := range events {
-			if e.Tool != "" {
-				if draft {
-					b.WriteString("</div>\n")
-					draft = false
-				}
-				writeStep(&b, step{Tool: e.Tool, Detail: e.Detail})
-				continue
-			}
-			if !draft {
-				b.WriteString(`<div class="draft">`)
-				draft = true
-			}
-			b.WriteString(html.EscapeString(e.Text))
-		}
-		if b.Len() > 0 {
-			if _, err := io.WriteString(w, b.String()); err != nil {
-				return false
-			}
-		}
-		select {
-		case <-lt.done:
-			s.mu.Lock()
-			rest := len(lt.events) - next
-			s.mu.Unlock()
-			if rest > 0 {
-				continue // write what arrived last, then finish
-			}
-			if draft {
-				if _, err := io.WriteString(w, "</div>\n"); err != nil {
-					return false
-				}
-			}
-			return true
-		default:
-		}
-		if err := rc.Flush(); err != nil {
-			return false
-		}
-		select {
-		case <-changed:
-		case <-lt.done:
-		case <-r.Context().Done():
-			return false
-		}
-	}
-}
-
-func writeStep(b *strings.Builder, st step) {
-	b.WriteString(`<div class="step"><span>` + html.EscapeString(st.Verb()))
-	if st.Detail != "" {
-		tag := "b"
-		if st.Quoted() {
-			tag = "q"
-		}
-		b.WriteString(" <" + tag + ` class="what">` + html.EscapeString(st.Detail) + "</" + tag + ">")
-	}
-	b.WriteString("</span></div>\n")
 }
 
 // askQuestion starts answering one question in the background and sends
@@ -493,7 +444,7 @@ func (s *Server) begin(server string, v menu.ServerView, question string, sum *a
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	now := time.Now()
-	lt := &liveTurn{question: question, kb: v.KB, started: now, id: asklog.NewID(now), conv: c.id, cancel: cancel, changed: make(chan struct{}), done: make(chan struct{}), summary: sum}
+	lt := &liveTurn{question: question, kb: v.KB, started: now, id: asklog.NewID(now), conv: c.id, stream: newStream(cancel), summary: sum}
 	if again {
 		lt.replaces = last.ID
 	}
@@ -533,16 +484,7 @@ func (s *Server) begin(server string, v menu.ServerView, question string, sum *a
 
 func (s *Server) answer(ctx context.Context, server string, c *conversation, lt *liveTurn, srv ask.Server, history []ask.Exchange) {
 	defer lt.cancel()
-	progress := func(e ask.Event) {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		if len(lt.events) >= maxEvents && e.Tool == "" {
-			return
-		}
-		lt.events = append(lt.events, e)
-		close(lt.changed)
-		lt.changed = make(chan struct{})
-	}
+	progress := func(e ask.Event) { s.push(&lt.stream, e) }
 	var a ask.Answer
 	var err error
 	if lt.summary != nil {
@@ -600,18 +542,9 @@ func logEntry(server string, lt *liveTurn, ex exchange, run ask.Answer) asklog.E
 	e := asklog.Entry{
 		ID: lt.id, Conversation: lt.conv, Replaces: lt.replaces,
 		Time: lt.started, Server: server, KB: lt.kb, Context: lt.context, Question: lt.question, Answer: ex.Answer,
-		Outcome: asklog.Answered, Error: ex.Err, Titles: run.Titles,
-		Turns: run.Turns, DurationMS: run.Took.Milliseconds(),
-		InputTokens: run.Usage.Input, OutputTokens: run.Usage.Output, CacheReadTokens: run.Usage.CacheRead, CacheWriteTokens: run.Usage.CacheWrite,
-		ThinkingTokens: run.Usage.Details.Thinking, Models: run.Models,
-		APIDurationMS: run.APITook.Milliseconds(), SessionID: run.SessionID, StopReason: run.StopReason,
-		Auth: run.Auth, Model: run.Model, Effort: run.Effort, MaxTurns: run.MaxTurns,
-		TimeoutSeconds: int(run.Timeout / time.Second), MaxBudgetUSD: run.MaxBudgetUSD, Instructions: run.Instructions,
+		Outcome: asklog.Answered, Error: ex.Err,
 	}
-	for _, m := range run.PerModel {
-		e.PerModel = append(e.PerModel, asklog.ModelUse{Model: m.Model, InputTokens: m.Input, OutputTokens: m.Output,
-			CacheReadTokens: m.CacheRead, CacheWriteTokens: m.CacheWrite, CostUSD: m.Cost})
-	}
+	fillRun(&e, run)
 	if ex.Summary != nil {
 		e.Kind, e.Style, e.Details, e.Revised = asklog.KindSummary, ex.Summary.Style, ex.Summary.Details, ex.Summary.Previous != ""
 	}
@@ -624,14 +557,31 @@ func logEntry(server string, lt *liveTurn, ex exchange, run ask.Answer) asklog.E
 	if e.DurationMS == 0 { // claude never ran
 		e.DurationMS = time.Since(lt.started).Milliseconds()
 	}
-	if run.CostKnown {
-		cost := run.Cost
-		e.CostUSD = &cost
-	}
 	for _, st := range ex.Steps {
 		e.Steps = append(e.Steps, asklog.Step{Tool: st.Tool, Detail: st.Detail})
 	}
 	return e
+}
+
+// fillRun puts what claude reported of a run into its record: the titles
+// it saw, the time, tokens and cost it took, and how it was run.
+func fillRun(e *asklog.Entry, run ask.Answer) {
+	e.Titles = run.Titles
+	e.Turns, e.DurationMS = run.Turns, run.Took.Milliseconds()
+	e.InputTokens, e.OutputTokens = run.Usage.Input, run.Usage.Output
+	e.CacheReadTokens, e.CacheWriteTokens = run.Usage.CacheRead, run.Usage.CacheWrite
+	e.ThinkingTokens, e.Models = run.Usage.Details.Thinking, run.Models
+	e.APIDurationMS, e.SessionID, e.StopReason = run.APITook.Milliseconds(), run.SessionID, run.StopReason
+	e.Auth, e.Model, e.Effort, e.MaxTurns = run.Auth, run.Model, run.Effort, run.MaxTurns
+	e.TimeoutSeconds, e.MaxBudgetUSD, e.Instructions = int(run.Timeout/time.Second), run.MaxBudgetUSD, run.Instructions
+	for _, m := range run.PerModel {
+		e.PerModel = append(e.PerModel, asklog.ModelUse{Model: m.Model, InputTokens: m.Input, OutputTokens: m.Output,
+			CacheReadTokens: m.CacheRead, CacheWriteTokens: m.CacheWrite, CostUSD: m.Cost})
+	}
+	if run.CostKnown {
+		cost := run.Cost
+		e.CostUSD = &cost
+	}
 }
 
 // fill renders an answer and lists the memories it cites, each linked to

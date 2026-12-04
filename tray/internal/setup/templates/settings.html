@@ -8,6 +8,9 @@
 <form method="post" action="/settings" class="tabbed">
 <input type="hidden" name="rev" value="{{.Rev}}">
 <input type="hidden" name="back" value="{{.Back}}">
+{{- /* Return in a field submits a form through its first button, which
+would be Choose… in the folder table. This one comes first, and saves. */}}
+<button class="implicit" tabindex="-1" aria-hidden="true">Save</button>
 {{- range .Tabs}}
 <input type="radio" class="tab" name="tab" id="tab-{{.Value}}" value="{{.Value}}" data-nav{{if eq .Value $.Data.Tab}} checked{{end}}>
 {{- end}}
@@ -101,6 +104,56 @@
 <div class="row stack"><label class="label" for="ask_env">Environment for Claude Code</label>
 <textarea id="ask_env" name="ask_env" placeholder="AWS_PROFILE=work&#10;AWS_REGION=eu-central-1">{{.AskEnv}}</textarea>
 <div class="hint">One NAME=value per line, for Claude Code only: a cloud provider's settings, a gateway (<code>ANTHROPIC_BASE_URL</code>), a proxy.</div></div>
+</section>
+</div>
+
+<div class="panel" id="panel-tidy">
+<section class="group"><h2>Your documents and notes</h2>
+<div class="row"><div class="hint">Folders whose files belong in a knowledge base. <b>Tidy Up the Knowledge Base…</b> stores them as they are, as yours, and only what changed since the last time. Markdown and plain text files are taken (<code>.md</code>, <code>.markdown</code>, <code>.txt</code>); folders whose name starts with a dot are skipped.</div></div>
+<input type="hidden" name="tidy_folders" value="{{len .TidyFolders}}">
+<table>
+<tr><th>Folder</th><th>Knowledge base</th><th>Namespace</th><th>Tags</th><th>Remove</th></tr>
+{{- range $i, $f := .TidyFolders}}
+<tr><td><input type="text" class="path" name="tf_path_{{$i}}" value="{{tilde $f.Path}}" aria-label="folder {{inc $i}}" data-label="Folder {{$f.Path}}"></td>
+<td><select name="tf_kb_{{$i}}" aria-label="knowledge base of {{$f.Path}}">{{range $.Data.TidyKBs}}<option value="{{.}}"{{if eq . $f.KB}} selected{{end}}>{{.}}</option>{{end}}</select></td>
+<td><input type="text" name="tf_ns_{{$i}}" value="{{$f.Namespace}}" placeholder="default" aria-label="namespace of {{$f.Path}}"></td>
+<td><input type="text" name="tf_tags_{{$i}}" value="{{$f.Tags}}" placeholder="none" aria-label="tags of {{$f.Path}}"></td>
+<td class="center"><input type="checkbox" name="tf_remove_{{$i}}" aria-label="remove {{$f.Path}}"></td></tr>
+{{- end}}
+{{- $n := len .TidyFolders}}
+{{- $new := .TidyNew}}
+<tr class="add"><td><input type="text" class="path" name="tf_path_{{$n}}" value="{{tilde $new.Path}}" placeholder="Add a folder: ~/Documents/Notes" aria-label="a folder to add" data-label="A folder to add"></td>
+<td><select name="tf_kb_{{$n}}" aria-label="knowledge base of the folder to add">{{range $i, $kb := .TidyKBs}}<option value="{{$kb}}"{{if or (eq $kb $new.KB) (and (not $new.KB) (eq $i 0))}} selected{{end}}>{{$kb}}</option>{{else}}<option value="" selected>none yet</option>{{end}}</select></td>
+<td><input type="text" name="tf_ns_{{$n}}" value="{{$new.Namespace}}" placeholder="default" aria-label="namespace of the folder to add"></td>
+<td><input type="text" name="tf_tags_{{$n}}" value="{{$new.Tags}}" placeholder="none" aria-label="tags of the folder to add"></td>
+<td class="center">{{if .TidyPick}}<button formaction="/settings/folder" formnovalidate title="Pick the folder with the system's panel">Choose…</button>{{end}}</td></tr>
+</table>
+<div class="row"><div class="hint">{{if .TidyPick}}Choose a folder, or type its path in the last row, and save to add it.{{else}}Type the folder's path in the last row and save to add it.{{end}} A file is known by where it lives, so moving a folder stores its files again under the new place. Removing a folder here does not remove what was stored from it.</div></div>
+</section>
+
+<section class="group"><h2>Claude Code</h2>
+<div class="row"><div class="hint">How <b>Tidy Up the Knowledge Base…</b> runs Claude Code to write pages, and notes and facts from your documents. It signs in as it does for Ask, and gets only the tools each job needs; it can never promote or forget. A run goes in rounds, each a fresh start on the next few items.</div></div>
+<div class="row"><div><label class="label" for="tidy_model">Model</label>
+<div class="hint">An alias (<code>sonnet</code>, <code>opus</code>, <code>haiku</code>) or a full model name. Empty: <code>{{.TidyDefaultModel}}</code>. Writing a page from its sources asks more of a model than looking something up.</div></div>
+<input type="text" id="tidy_model" name="tidy_model" value="{{.TidyModel}}" placeholder="{{.TidyDefaultModel}}"></div>
+<div class="row"><div><label class="label" for="tidy_budget">Cost limit per run, US dollars</label>
+<div class="hint">A run stops once its rounds have cost this much. A run always has a limit.</div></div>
+<input type="text" id="tidy_budget" name="tidy_budget" value="{{.TidyBudget}}" inputmode="decimal" class="num"></div>
+<div class="row"><div><label class="label" for="tidy_effort">Effort</label>
+<div class="hint">How hard the model thinks. Lower is faster and cheaper.</div></div>
+<select id="tidy_effort" name="tidy_effort"><option value=""{{if not .TidyEffort}} selected{{end}}>Default</option>{{range .AskEfforts}}<option value="{{.}}"{{if eq . $.Data.TidyEffort}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+<div class="row stack"><label class="label" for="tidy_instructions">Extra instructions</label>
+<textarea id="tidy_instructions" name="tidy_instructions" maxlength="4000" placeholder="Write pages in Polish. Keep summary pages under a screen.">{{.TidyInstructions}}</textarea>
+<div class="hint">Added to what MemoRS Tray tells Claude: write from the material only, and cite every statement.</div></div>
+<div class="row adv"><div><label class="label" for="tidy_rounds">Rounds per run</label>
+<div class="hint">The most rounds one run takes. A run also stops when nothing is left, or when a round changes nothing.</div></div>
+<input type="text" id="tidy_rounds" name="tidy_rounds" value="{{.TidyRounds}}" inputmode="numeric" class="num"></div>
+<div class="row adv"><div><label class="label" for="tidy_max_turns">Steps per round</label>
+<div class="hint">The most tool calls Claude makes in one round.</div></div>
+<input type="text" id="tidy_max_turns" name="tidy_max_turns" value="{{.TidyTurns}}" inputmode="numeric" class="num"></div>
+<div class="row adv"><div><label class="label" for="tidy_timeout">Time limit per round, seconds</label>
+<div class="hint">A round that is not done after this long is stopped; the run goes on if it got something done.</div></div>
+<input type="text" id="tidy_timeout" name="tidy_timeout" value="{{.TidyTimeout}}" inputmode="numeric" class="num"></div>
 </section>
 </div>
 

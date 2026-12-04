@@ -117,6 +117,11 @@ type IngestInput struct {
 	// DocumentID, when set, revises that document (notes have no URI, so
 	// an update names the document). Empty for new content.
 	DocumentID string
+	// AdoptUnnamed lets a source that has no URI yet, in the same namespace
+	// and with exactly this content, take Source.URI instead of a second
+	// source being created. The CLI sets it for files, which were stored
+	// without their path before sources were identified by it.
+	AdoptUnnamed bool
 	// Entities and Relations are rung 2 of the extraction ladder: names
 	// and links the client already knows (from its own parsing or model),
 	// merged with the heuristic rung-1 mentions.
@@ -197,17 +202,17 @@ func (s *Store) Ingest(ctx context.Context, in IngestInput) (*IngestResult, erro
 	// or create one.
 	var sourceID, prevDocID string
 	var prevRevision int
-	var prevHash, prevVersion sql.NullString
+	var prevHash, prevVersion, prevTrust sql.NullString
 	switch {
 	case in.DocumentID != "":
-		err = tx.QueryRowContext(ctx, `SELECT d.source_id, d.id, d.revision, s.content_hash, d.version FROM documents d JOIN sources s ON s.id = d.source_id WHERE d.id = ? AND d.superseded_by IS NULL AND d.deleted_at IS NULL`, in.DocumentID).
-			Scan(&sourceID, &prevDocID, &prevRevision, &prevHash, &prevVersion)
+		err = tx.QueryRowContext(ctx, `SELECT d.source_id, d.id, d.revision, s.content_hash, d.version, s.trust FROM documents d JOIN sources s ON s.id = d.source_id WHERE d.id = ? AND d.superseded_by IS NULL AND d.deleted_at IS NULL`, in.DocumentID).
+			Scan(&sourceID, &prevDocID, &prevRevision, &prevHash, &prevVersion, &prevTrust)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("document %s not found or not live", in.DocumentID)
 		}
 	case in.Source.URI != "":
-		err = tx.QueryRowContext(ctx, `SELECT s.id, d.id, d.revision, s.content_hash, d.version FROM sources s LEFT JOIN documents d ON d.source_id = s.id AND d.superseded_by IS NULL AND d.deleted_at IS NULL WHERE s.namespace = ? AND s.uri = ?`, in.Namespace, in.Source.URI).
-			Scan(&sourceID, &nullStr{&prevDocID}, &nullInt{&prevRevision}, &prevHash, &prevVersion)
+		err = tx.QueryRowContext(ctx, `SELECT s.id, d.id, d.revision, s.content_hash, d.version, s.trust FROM sources s LEFT JOIN documents d ON d.source_id = s.id AND d.superseded_by IS NULL AND d.deleted_at IS NULL WHERE s.namespace = ? AND s.uri = ?`, in.Namespace, in.Source.URI).
+			Scan(&sourceID, &nullStr{&prevDocID}, &nullInt{&prevRevision}, &prevHash, &prevVersion, &prevTrust)
 		if errors.Is(err, sql.ErrNoRows) {
 			err = nil
 			sourceID = ""
@@ -219,9 +224,48 @@ func (s *Store) Ingest(ctx context.Context, in IngestInput) (*IngestResult, erro
 
 	docURI := func(id string) string { return "memo://doc/" + id }
 
+	// A file stored before sources were identified by their path has no
+	// URI. The oldest such source with the same content takes this one, so
+	// the file is not stored twice.
+	adopted := false
+	if sourceID == "" && in.AdoptUnnamed && in.Source.URI != "" {
+		err = tx.QueryRowContext(ctx, `SELECT s.id, d.id, d.revision, s.content_hash, d.version, s.trust FROM sources s JOIN documents d ON d.source_id = s.id AND d.superseded_by IS NULL AND d.deleted_at IS NULL WHERE s.namespace = ? AND s.uri IS NULL AND s.content_hash = ? AND s.kind = ? ORDER BY s.created_at, s.id LIMIT 1`, in.Namespace, hash, in.Source.Kind).
+			Scan(&sourceID, &prevDocID, &prevRevision, &prevHash, &prevVersion, &prevTrust)
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			sourceID = ""
+		case err != nil:
+			return nil, fmt.Errorf("look up source: %w", err)
+		default:
+			if _, err := tx.ExecContext(ctx, `UPDATE sources SET uri = ? WHERE id = ?`, in.Source.URI, sourceID); err != nil {
+				return nil, fmt.Errorf("name source: %w", err)
+			}
+			if err := writeAudit(ctx, tx, s.metrics, nowMs, in.Actor, in.Channel, "name-source", docURI(prevDocID), map[string]any{"source": sourceID, "uri": in.Source.URI}); err != nil {
+				return nil, err
+			}
+			adopted = true
+		}
+	}
+
 	if sourceID != "" && prevDocID != "" && prevHash.Valid && prevHash.String == hash && nullEq(prevVersion, in.Source.Version) {
+		if adopted {
+			if err := tx.Commit(); err != nil {
+				return nil, err
+			}
+		}
 		s.metrics.ingests.With("dedup").Inc()
 		return &IngestResult{SourceID: sourceID, DocumentID: prevDocID, Revision: prevRevision, Dedup: true, URI: docURI(prevDocID)}, nil
+	}
+
+	// A revision keeps its source's trust, so a channel may only revise
+	// what it may write: a tool call cannot put its text under a record a
+	// person vouched for.
+	if sourceID != "" && trustRank[prevTrust.String] > trustRank[channelCap(in.Channel)] {
+		uri := "memo://source/" + sourceID
+		if prevDocID != "" {
+			uri = docURI(prevDocID)
+		}
+		return nil, &ErrNeedsHuman{Op: "revise", URI: uri, Trust: prevTrust.String, Command: "memors-mcp ingest <file>"}
 	}
 
 	fetchedAt := in.Source.FetchedAt

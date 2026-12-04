@@ -91,7 +91,7 @@ jobs:
         working-directory: tray
         run: "! go list -deps ./cmd/memors-tray | grep -E 'modernc.org/sqlite|knights-analytics|modelcontextprotocol'"
       - name: end to end with a real memors-mcp
-        run: make build && cd tray && MEMORS_TRAY_E2E_BIN="$PWD/../memors-mcp" go test ./internal/supervisor/ -run E2E -count=1 -v
+        run: make build && cd tray && MEMORS_TRAY_E2E_BIN="$PWD/../memors-mcp" go test ./internal/supervisor/ ./internal/kbcli/ -run E2E -count=1 -v
       - name: app bundle
         run: |
           make tray-app
