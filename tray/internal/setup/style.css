@@ -130,6 +130,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; }
 .banner.warn { background: var(--warn-soft); color: var(--warn); }
 .banner.err { background: var(--bad-soft); color: var(--bad); }
 .banner code { color: inherit; }
+.banner .detail { display: block; margin-top: 6px; font-size: 12px; opacity: .8; overflow-wrap: anywhere; }
 
 pre.cmd { margin: 0; padding: 11px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 progress { -webkit-appearance: none; appearance: none; width: 100%; height: 8px; border: 0; border-radius: 999px; background: var(--line); overflow: hidden; }
@@ -223,12 +224,12 @@ section.review > h2 + label.row { border-top: 0; }
    without any script. Marks are what the run says about itself. */
 .runlog { max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column-reverse; border-top: 1px solid var(--line); padding: 10px 16px 12px; }
 .runlog > .work { flex: none; margin: 0; }
-.runlog .step.mark { margin-top: 6px; color: var(--text); font-weight: 500; }
-.runlog .step.mark::before { content: "›"; color: var(--muted); }
-.runlog .step.mark .what, details.ran .step.mark .what { font-weight: 500; }
+.runlog .step.milestone { margin-top: 6px; color: var(--text); font-weight: 500; }
+.runlog .step.milestone::before { content: "›"; color: var(--muted); }
+.runlog .step.milestone .what, details.ran .step.milestone .what { font-weight: 500; }
 details.ran { padding: 0 16px 12px; }
-details.ran .step.mark { margin-top: 6px; color: var(--text); font-weight: 500; }
-details.ran .step.mark::before { content: "›"; color: var(--muted); }
+details.ran .step.milestone { margin-top: 6px; color: var(--text); font-weight: 500; }
+details.ran .step.milestone::before { content: "›"; color: var(--muted); }
 
 /* Ask history: totals, then one line per question that unfolds into the
    question, the lookups and the answer. */

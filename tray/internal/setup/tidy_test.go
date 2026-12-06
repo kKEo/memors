@@ -533,3 +533,23 @@ func TestSettingsChooseFolder(t *testing.T) {
 		t.Errorf("a cancelled panel:\n%s", got)
 	}
 }
+
+// A memors-mcp that is older than the tray has no tidy command. The page
+// says what to do about it first, and what memors-mcp answered as a detail.
+func TestTidyWithAnOlderMemors(t *testing.T) {
+	h, f := tidyHarness(t)
+	f.err = &kbcli.TooOld{Detail: `memors-mcp tidy: unknown command "tidy"`}
+	h.enter(tidyPath("/tidy"))
+	for _, path := range []string{"/tidy", "/tidy/compact", "/tidy/decisions", "/tidy/promote", "/tidy/documents"} {
+		_, body := h.get(h.s.Origin() + tidyPath(path))
+		if !strings.Contains(body, "<b>The installed memors-mcp is older than MemoRS Tray") || !strings.Contains(body, "Check for updates") {
+			t.Errorf("%s does not say what to do:\n%s", path, body)
+		}
+		if !strings.Contains(body, `<span class="detail">memors-mcp `) || !strings.Contains(body, `answered: tidy: unknown command &#34;tidy&#34;</span>`) {
+			t.Errorf("%s does not show what memors-mcp answered as the detail:\n%s", path, body)
+		}
+		if strings.Contains(body, "MEMORS_LOG") {
+			t.Errorf("%s shows the usage text:\n%s", path, body)
+		}
+	}
+}

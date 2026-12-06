@@ -259,6 +259,13 @@ func (c *Client) run(ctx context.Context, timeout time.Duration, args ...string)
 	return out.Bytes(), err
 }
 
+// TooOld is the failure of a command or a flag that the installed
+// memors-mcp does not have: it is older than what calls it. Detail is what
+// memors-mcp said.
+type TooOld struct{ Detail string }
+
+func (e *TooOld) Error() string { return e.Detail }
+
 // failure words a failed command as its last line of standard error, which
 // is where memors-mcp says what went wrong.
 func failure(ctx context.Context, what string, err error, stderr string) error {
@@ -269,6 +276,15 @@ func failure(ctx context.Context, what string, err error, stderr string) error {
 		return ctx.Err()
 	}
 	lines := strings.Split(strings.TrimSpace(stderr), "\n")
+	// A memors-mcp from before the command or the flag existed answers
+	// with its usage text; the reason is the line that names what it does
+	// not know, not the last line of the usage.
+	for _, l := range lines {
+		l = strings.TrimPrefix(strings.TrimSpace(l), "fatal: ")
+		if strings.HasPrefix(l, "unknown command ") || strings.HasPrefix(l, "flag provided but not defined") {
+			return &TooOld{Detail: "memors-mcp " + what + ": " + l}
+		}
+	}
 	last := strings.TrimSpace(lines[len(lines)-1])
 	last = strings.TrimPrefix(last, "fatal: ")
 	if last == "" {

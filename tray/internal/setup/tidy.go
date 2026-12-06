@@ -2,6 +2,7 @@ package setup
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -71,6 +72,21 @@ type tidyTarget struct {
 	// can show but not change.
 	Problem  string
 	ReadOnly string
+	// Memors is the installed memors-mcp, as a line for the reader.
+	Memors string
+}
+
+// trouble words a failed knowledge-base command for the page. When the
+// reader can do something about it, that comes first, and what memors-mcp
+// said follows on a line of its own, which the page shows as a detail.
+func (t tidyTarget) trouble(err error) string {
+	var old *kbcli.TooOld
+	if errors.As(err, &old) {
+		return "The installed memors-mcp is older than MemoRS Tray and cannot tidy a knowledge base yet. " +
+			"Update it in Settings, under General: memors-mcp, Check for updates…. Then restart the server from the menu bar.\n" +
+			t.Memors + " answered: " + strings.TrimPrefix(old.Detail, "memors-mcp ")
+	}
+	return err.Error()
 }
 
 // tidyFor describes server as the Tidy pages need it; false when the
@@ -98,6 +114,7 @@ func (s *Server) tidyFor(ctx context.Context, server string) (tidyTarget, bool) 
 		t.Problem = "This server keeps its knowledge base in " + tilde(snap.KBPath) + ", outside MemoRS Tray's folder, so it cannot be tidied from here."
 		return t, true
 	}
+	t.Memors = tilde(memorsLine(bin, version, nil))
 	env := map[string]string{}
 	for k, val := range cfg.Env {
 		env[k] = val
@@ -288,7 +305,7 @@ func (s *Server) tidyPage(w http.ResponseWriter, r *http.Request) {
 	if t.Problem == "" {
 		var err error
 		if summary, err = t.KB.Summary(ctx); err != nil {
-			d.Problem = err.Error()
+			d.Problem = t.trouble(err)
 		}
 	}
 	d.Nav = t.nav(tidyOverview, "/tidy", q.Get("ns"), summary)
@@ -336,7 +353,7 @@ func (s *Server) tidyScan(w http.ResponseWriter, r *http.Request) {
 		s.tidyRelease(t.View.KB)
 		if err != nil {
 			s.d.Logf("tidy scan %s: %v", t.View.KB, err)
-			errText = err.Error()
+			errText = t.trouble(err)
 		}
 	}
 	if r.FormValue("back") == tidyDecisions {

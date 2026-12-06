@@ -346,6 +346,7 @@ var funcs = template.FuncMap{
 		return done * 100 / total
 	},
 	"tilde":    tilde,
+	"problem":  problemHTML,
 	"tidyLink": func(path, server, ns string) string { return tidyURL(path, server, ns) },
 	"inc":      func(i int) int { return i + 1 },
 	"dec":      func(i int) int { return i - 1 },
@@ -390,4 +391,15 @@ func tilde(s string) string {
 		return strings.ReplaceAll(s, h+"/", "~/")
 	}
 	return s
+}
+
+// problemHTML shows a problem in a banner: its first line, which says what
+// to do or what is wrong, and the lines after it, the detail, set smaller.
+func problemHTML(text string) template.HTML {
+	lead, detail, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	out := template.HTMLEscapeString(lead)
+	if detail = strings.TrimSpace(detail); detail != "" {
+		out = "<b>" + out + "</b><span class=\"detail\">" + template.HTMLEscapeString(detail) + "</span>"
+	}
+	return template.HTML(out)
 }

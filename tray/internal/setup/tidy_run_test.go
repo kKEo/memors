@@ -141,7 +141,7 @@ func TestTidyCompactRun(t *testing.T) {
 	page := f.rest()
 	lacks(t, "followed run", page,
 		"Claude Code is working", `action="/tidy/stop"`, "Looking for what needs writing",
-		`<div class="step mark"><span> <b class="what">Round 1 of at most 10 · 7 items to write</b></span></div>`,
+		`<div class="step milestone"><span> <b class="what">Round 1 of at most 10 · 7 items to write</b></span></div>`,
 		`<div class="step"><span>Looking for what needs writing</span></div>`,
 		`<div class="draft">Writing the page.</div>`,
 		`<div class="step"><span>Submitting <b class="what">Topic</b></span></div>`,
@@ -205,7 +205,7 @@ func TestTidyCompactRun(t *testing.T) {
 	// Afterwards the page shows the outcome and offers another run.
 	_, body = h.get(h.s.Origin() + tidyPath("/tidy/compact", "ns", "default"))
 	lacks(t, "page after the run", body, "Everything is written.", "Last run · default", "Nothing is waiting to be written", `<button class="primary">Start</button>`,
-		"What it did: 7 steps", `<div class="step mark"><span> <b class="what">Round 2 of at most 10 · 2 items to write</b></span></div>`)
+		"What it did: 7 steps", `<div class="step milestone"><span> <b class="what">Round 2 of at most 10 · 2 items to write</b></span></div>`)
 	if strings.Contains(body, "Claude Code is working") || strings.Contains(body, `action="/tidy/stop"`) {
 		t.Errorf("a finished run still shows as working:\n%s", body)
 	}

@@ -2,6 +2,7 @@ package kbcli
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -142,6 +143,24 @@ exit 1`)
 	}
 	if _, err := (&Client{}).Summary(context.Background()); err == nil || !strings.Contains(err.Error(), "not installed") {
 		t.Fatalf("no binary: %v", err)
+	}
+}
+
+// A memors-mcp without the command, or without a flag, prints its usage:
+// the failure says it is too old, in the line that names what it lacks.
+func TestFailureOfAnOlderMemors(t *testing.T) {
+	for script, want := range map[string]string{
+		`printf 'unknown command "tidy"\n\nmemors-mcp: a knowledge base\n  MEMORS_LOG_LEVEL   debug | info\n' >&2
+exit 2`: `memors-mcp tidy: unknown command "tidy"`,
+		`printf 'flag provided but not defined: -json\nUsage of tidy:\n  -ns string\nfatal: flag provided but not defined: -json\n' >&2
+exit 1`: `memors-mcp tidy: flag provided but not defined: -json`,
+	} {
+		c, _ := fakeMemors(t, script)
+		_, err := c.Summary(context.Background())
+		var old *TooOld
+		if !errors.As(err, &old) || old.Detail != want {
+			t.Errorf("err = %v, want too old with %q", err, want)
+		}
 	}
 }
 

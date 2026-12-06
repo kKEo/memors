@@ -174,14 +174,14 @@ func (s *Server) tidyDecisionsPage(w http.ResponseWriter, r *http.Request) {
 	if t.Problem == "" {
 		var err error
 		if summary, err = t.KB.Summary(ctx); err != nil {
-			d.Problem = err.Error()
+			d.Problem = t.trouble(err)
 		}
 	}
 	d.Nav = t.nav(tidyDecisions, "/tidy/decisions", q.Get("ns"), summary)
 	if d.Problem == "" {
 		l, err := t.KB.Items(ctx, d.Nav.NS, kbcli.DecisionKinds, false)
 		if err != nil {
-			d.Problem = err.Error()
+			d.Problem = t.trouble(err)
 		}
 		for _, it := range l.Items {
 			dec, ok := s.decisionOf(t.Server, it, l.Evidence)
@@ -236,7 +236,7 @@ func (s *Server) tidyDecide(w http.ResponseWriter, r *http.Request) {
 	}
 	l, err := t.KB.Items(ctx, ns, kbcli.DecisionKinds, false)
 	if err != nil {
-		back("", err.Error())
+		back("", t.trouble(err))
 		return
 	}
 	i := slices.IndexFunc(l.Items, func(it kbcli.Item) bool { return it.ID == id })
@@ -281,7 +281,7 @@ func (s *Server) tidyDecide(w http.ResponseWriter, r *http.Request) {
 	s.tidyRelease(t.View.KB)
 	if err != nil {
 		s.d.Logf("tidy decide %s %s: %v", t.View.KB, it.ID, err)
-		back("", err.Error())
+		back("", t.trouble(err))
 		return
 	}
 	back(done, "")
@@ -318,7 +318,7 @@ func (s *Server) tidyPromotePage(w http.ResponseWriter, r *http.Request) {
 	if t.Problem == "" {
 		var err error
 		if summary, err = t.KB.Summary(ctx); err != nil {
-			d.Problem = err.Error()
+			d.Problem = t.trouble(err)
 		}
 	}
 	d.Nav = t.nav(tidyPromote, "/tidy/promote", q.Get("ns"), summary)
@@ -334,7 +334,7 @@ func (s *Server) tidyPromotePage(w http.ResponseWriter, r *http.Request) {
 		// One more than a page holds says whether another page follows.
 		facts, err := t.KB.Facts(ctx, d.Nav.NS, "agent", promotePage+1, (d.Page-1)*promotePage)
 		if err != nil {
-			d.Problem = err.Error()
+			d.Problem = t.trouble(err)
 		}
 		if len(facts) > promotePage {
 			facts = facts[:promotePage]
@@ -410,7 +410,7 @@ func (s *Server) tidyPromote(w http.ResponseWriter, r *http.Request) {
 	s.tidyRelease(t.View.KB)
 	if err != nil {
 		s.d.Logf("tidy promote %s: %v", t.View.KB, err)
-		back("", err.Error())
+		back("", t.trouble(err))
 		return
 	}
 	var applied, skipped, failed int

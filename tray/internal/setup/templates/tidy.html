@@ -21,9 +21,9 @@ namespace the page shows when the knowledge base has more than one. */}}
 <h1>Tidy <b>{{.Nav.KB}}</b></h1>
 <p class="lede">What is left to do in this knowledge base. A model writes the pages; contradictions, merges and what you vouch for stay your decisions.</p>
 {{template "tidy_nav" .Nav}}
-{{- if .Problem}}<div class="banner err">{{.Problem}}</div>
+{{- if .Problem}}<div class="banner err">{{problem .Problem}}</div>
 {{- else}}
-{{- if .ScanErr}}<div class="banner err">The scan did not finish: {{.ScanErr}}</div>
+{{- if .ScanErr}}<div class="banner err">The scan did not finish. {{problem .ScanErr}}</div>
 {{- else if .Scanned}}<div class="banner ok">Looked for new work.</div>{{end}}
 {{- if and .Rows .Clean}}<div class="banner ok">Nothing is left to tidy.</div>{{end}}
 {{- with .Last}}
@@ -88,7 +88,7 @@ get the run (.Run), the page's link bar (.Nav) and which page it is (.From). */}
 {{- if and .Run.Steps (not .Followed)}}
 <details class="work ran"><summary>What it did: {{len .Run.Steps}} step{{if ne (len .Run.Steps) 1}}s{{end}}</summary>
 {{- range .Run.Steps}}
-<div class="step{{if .Mark}} mark{{end}}"><span>{{.Verb}}{{if .Detail}} {{if .Quoted}}<q class="what">{{.Detail}}</q>{{else}}<b class="what">{{.Detail}}</b>{{end}}{{end}}</span></div>
+<div class="step{{if .Mark}} milestone{{end}}"><span>{{.Verb}}{{if .Detail}} {{if .Quoted}}<q class="what">{{.Detail}}</q>{{else}}<b class="what">{{.Detail}}</b>{{end}}{{end}}</span></div>
 {{- end}}
 </details>
 {{- end}}
@@ -109,8 +109,8 @@ a run is on, and tidy_compact_bottom closes it with the outcome. */}}
 <h1>Compact <b>{{.Nav.KB}}</b></h1>
 <p class="lede">Claude Code writes what the knowledge base asks for: a summary page for each topic that has none or whose sources changed, then the book's outline, its chapters and its overview. Every page is checked against its sources before it is kept.</p>
 {{template "tidy_nav" .Nav}}
-{{- if .Problem}}<div class="banner err">{{.Problem}}</div>{{end}}
-{{- if .Started}}<div class="banner err">The run did not start. {{.Started}}</div>{{end}}
+{{- if .Problem}}<div class="banner err">{{problem .Problem}}</div>{{end}}
+{{- if .Started}}<div class="banner err">The run did not start. {{problem .Started}}</div>{{end}}
 {{- if and .Run .Run.Live (not .Elsewhere)}}
 {{template "tidy_run_live" dict "Run" .Run "Nav" .Nav "From" "compact"}}
 {{- end}}
@@ -162,8 +162,8 @@ a run is on, and tidy_compact_bottom closes it with the outcome. */}}
 <h1>Decisions in <b>{{.Nav.KB}}</b></h1>
 <p class="lede">What no model should settle alone. Each choice is recorded as yours, with the reason you give, and can be seen in the audit log.</p>
 {{template "tidy_nav" .Nav}}
-{{- if .Problem}}<div class="banner err">{{.Problem}}</div>{{end}}
-{{- if .Err}}<div class="banner err">{{.Err}}</div>{{end}}
+{{- if .Problem}}<div class="banner err">{{problem .Problem}}</div>{{end}}
+{{- if .Err}}<div class="banner err">{{problem .Err}}</div>{{end}}
 {{- if .Done}}<div class="banner ok">{{.Done}}</div>{{end}}
 {{- if .Busy}}<div class="banner warn">A run is working on this knowledge base. Decisions wait until it is done.</div>{{end}}
 {{- if not .Problem}}
@@ -207,8 +207,8 @@ a run is on, and tidy_compact_bottom closes it with the outcome. */}}
 <h1>Promote facts in <b>{{.Nav.KB}}</b></h1>
 <p class="lede">Facts an agent recorded, newest first, each with the passage it cites. Tick the ones you vouch for: they become yours (trust <b>user</b>), which ranks them above what agents say and keeps agents from retiring them.</p>
 {{template "tidy_nav" .Nav}}
-{{- if .Problem}}<div class="banner err">{{.Problem}}</div>{{end}}
-{{- if .Err}}<div class="banner err">{{.Err}}</div>{{end}}
+{{- if .Problem}}<div class="banner err">{{problem .Problem}}</div>{{end}}
+{{- if .Err}}<div class="banner err">{{problem .Err}}</div>{{end}}
 {{- if .Done}}<div class="banner ok">{{.Done}}</div>{{end}}
 {{- if .Busy}}<div class="banner warn">A run is working on this knowledge base. Promotions wait until it is done.</div>{{end}}
 {{- if not .Problem}}
@@ -242,8 +242,8 @@ a run is on, and tidy_compact_bottom closes it with the outcome. */}}
 <h1>Your documents in <b>{{.Nav.KB}}</b></h1>
 <p class="lede">Your own folders of documents and notes. Their files are stored as they are and marked as yours; then Claude Code reads what is new and records facts and notes from it, which wait on the Promote page until you vouch for them.</p>
 {{template "tidy_nav" .Nav}}
-{{- if .Problem}}<div class="banner err">{{.Problem}}</div>{{end}}
-{{- if .Started}}<div class="banner err">{{.Started}}</div>{{end}}
+{{- if .Problem}}<div class="banner err">{{problem .Problem}}</div>{{end}}
+{{- if .Started}}<div class="banner err">{{problem .Started}}</div>{{end}}
 {{- if .Done}}<div class="banner ok">{{.Done}}</div>{{end}}
 {{- if and .Run .Run.Live (not .Elsewhere)}}
 {{template "tidy_run_live" dict "Run" .Run "Nav" .Nav "From" "documents"}}

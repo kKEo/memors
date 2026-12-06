@@ -427,7 +427,7 @@ func (s *Server) tidyCompactPage(w http.ResponseWriter, r *http.Request) {
 	if t.Problem == "" {
 		var err error
 		if summary, err = t.KB.Summary(ctx); err != nil {
-			d.Problem = err.Error()
+			d.Problem = t.trouble(err)
 		}
 	}
 	d.Nav = t.nav(tidyCompact, "/tidy/compact", q.Get("ns"), summary)
@@ -440,7 +440,7 @@ func (s *Server) tidyCompactPage(w http.ResponseWriter, r *http.Request) {
 	live := run != nil && !run.over()
 	if d.Problem == "" && !live {
 		if l, err := t.KB.Items(ctx, d.Nav.NS, kbcli.WriterKinds, false); err != nil {
-			d.Problem = err.Error()
+			d.Problem = t.trouble(err)
 		} else {
 			for i, it := range l.Items {
 				if i >= maxListed {

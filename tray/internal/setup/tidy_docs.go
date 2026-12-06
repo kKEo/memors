@@ -381,7 +381,7 @@ func (s *Server) tidyDocsPage(w http.ResponseWriter, r *http.Request) {
 	if t.Problem == "" {
 		var err error
 		if summary, err = t.KB.Summary(ctx); err != nil {
-			d.Problem = err.Error()
+			d.Problem = t.trouble(err)
 		}
 	}
 	d.Nav = t.nav(tidyDocuments, "/tidy/documents", q.Get("ns"), summary)
@@ -517,7 +517,7 @@ func (s *Server) tidyGoneFile(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := t.KB.Forget(ctx, file.Doc, "the file was deleted: "+path); err != nil {
 			s.d.Logf("tidy forget %s %s: %v", t.View.KB, file.Doc, err)
-			back("", err.Error())
+			back("", t.trouble(err))
 			return
 		}
 		done = filepath.Base(path) + " is forgotten in the knowledge base."

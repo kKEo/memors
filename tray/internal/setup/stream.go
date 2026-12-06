@@ -118,7 +118,7 @@ func (s *Server) follow(w http.ResponseWriter, r *http.Request, st *stream) bool
 func writeStep(b *strings.Builder, st step) {
 	class := "step"
 	if st.Mark() {
-		class = "step mark"
+		class = "step milestone"
 	}
 	b.WriteString(`<div class="` + class + `"><span>` + html.EscapeString(st.Verb()))
 	if st.Detail != "" {
