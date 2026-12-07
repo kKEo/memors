@@ -5,6 +5,9 @@ All notable changes. Tags follow semantic versioning; each tag has an eval repor
 
 ## [Unreleased]
 
+- **MemoRS Tray**: while one of its windows is open, MemoRS Tray has an icon in the Dock and
+  a place in the ⌘⇥ switcher, so a window behind others or minimized can be found again. The
+  icon leaves the Dock when the last window closes ([#16](https://github.com/kKEo/memors/issues/16)).
 - **MemoRS Tray**: a new window, **Tidy Up the Knowledge Base…**, in a running server's
   submenu. **Compact** has Claude Code write the missing and stale pages and the book, in
   rounds, within a budget, with each step shown as it happens. **Decisions** shows

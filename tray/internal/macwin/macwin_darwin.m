@@ -17,6 +17,11 @@
 // ⌘↩ sends the question on the Ask page, whose question box is a form like
 // any other; this too is a script the tray evaluates itself.
 //
+// While a window is open, MemoRS Tray is in the Dock and the ⌘⇥ switcher
+// like any app with windows, so a window lost behind others can be found
+// again; when the last one closes it is a menu-bar app only once more
+// (showInDock).
+//
 // Closing a window (its tab's close button, ⌘W or the close box) first asks
 // whether the page has unsaved form changes. The check is a script the tray
 // evaluates itself, which WebKit allows even with content JavaScript off,
@@ -125,6 +130,17 @@ static BOOL debugWindows;
 // the name the one frame they share is saved under.
 static NSString *const tabGroup = @"memors-tray";
 static NSString *const frameName = @"memors-tray window";
+
+// showInDock makes the app a regular one, with a Dock icon, a place in the
+// ⌘⇥ switcher and a menu bar, or takes all three away again. Info.plist
+// starts it without them (LSUIElement).
+static void showInDock(BOOL show) {
+	NSApplicationActivationPolicy want =
+	    show ? NSApplicationActivationPolicyRegular : NSApplicationActivationPolicyAccessory;
+	if (NSApp.activationPolicy != want) {
+		[NSApp setActivationPolicy:want];
+	}
+}
 
 static int decide(NSString *key, NSURL *url, BOOL clicked) {
 	return macwinDecide((char *)key.UTF8String, (char *)(url.absoluteString ?: @"").UTF8String, clicked ? 1 : 0);
@@ -250,6 +266,9 @@ static int decide(NSString *key, NSURL *url, BOOL clicked) {
 	self.web.navigationDelegate = nil;
 	self.web.UIDelegate = nil;
 	[windows removeObjectForKey:self.key];
+	if (windows.count == 0) {
+		showInDock(NO); // the last window: back to the menu bar only
+	}
 }
 
 @end
@@ -291,13 +310,19 @@ static NSMenuItem *item(NSString *title, SEL action, NSString *key, NSEventModif
 
 // installMenu gives windows the usual key equivalents (copy, select all,
 // close, reload, next and previous tab), and ⌘↩ to send the question on the
-// Ask page. An accessory app shows no menu bar, but the main menu still
-// handles shortcuts. There is no Quit: ⌘Q in a window must not stop
-// the servers memors-tray runs.
+// Ask page. The menu bar shows it while a window is open (showInDock);
+// without one the app shows no menu bar, but the main menu still handles
+// shortcuts. There is no Quit: ⌘Q in a window must not stop the servers
+// memors-tray runs.
 static void installMenu(void) {
 	NSMenu *main = [[NSMenu alloc] init];
 	NSMenuItem *appItem = [[NSMenuItem alloc] init];
-	appItem.submenu = [[NSMenu alloc] initWithTitle:@"MemoRS Tray"];
+	NSMenu *app = [[NSMenu alloc] initWithTitle:@"MemoRS Tray"];
+	[app addItem:item(@"Hide MemoRS Tray", @selector(hide:), @"h", NSEventModifierFlagCommand)];
+	[app addItem:item(@"Hide Others", @selector(hideOtherApplications:), @"h",
+	                  NSEventModifierFlagCommand | NSEventModifierFlagOption)];
+	[app addItem:item(@"Show All", @selector(unhideAllApplications:), @"", 0)];
+	appItem.submenu = app;
 	[main addItem:appItem];
 
 	NSMenu *edit = [[NSMenu alloc] initWithTitle:@"Edit"];
@@ -340,7 +365,8 @@ void macwin_init(int debug) {
 	dispatch_async(dispatch_get_main_queue(), ^{
 		windows = [NSMutableDictionary dictionary];
 		debugWindows = dbg;
-		// No Dock icon when run outside the app bundle either.
+		// No Dock icon until a window opens, when run outside the app
+		// bundle too.
 		[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
 		installMenu();
 		// Keep the unsaved-changes mark of every tab current.
@@ -424,6 +450,7 @@ void macwin_open(const char *ckey, const char *ctitle, const char *curl) {
 		if (url != nil) {
 			[mw.web loadRequest:[NSURLRequest requestWithURL:url]];
 		}
+		showInDock(YES);
 		activate(mw.window);
 	});
 }

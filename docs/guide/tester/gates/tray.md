@@ -92,6 +92,18 @@ Window tabs, with two servers running:
 8. In System Settings › Desktop & Dock, set **Prefer tabs** to *Never* and repeat step 1: still
    one window with tabs.
 
+The Dock icon:
+
+1. With no window open, MemoRS Tray is not in the Dock and not in the ⌘⇥ switcher.
+2. Open **Settings…**: the MemoRS Tray icon appears in the Dock and in ⌘⇥, and the menu bar
+   shows **MemoRS Tray**, **Edit** and **Window**. Open a second page: still one Dock icon.
+3. Minimize the window (⌘M): the icon stays. Click it: the window comes back.
+4. Switch to another app, then click the Dock icon: the window comes forward.
+5. Close one of two tabs: the icon stays. Close the last one: the icon leaves the Dock, and
+   the menu-bar icon and the servers stay.
+6. Press ⌘Q in a window: nothing happens. Open a window and choose **Quit** from the Dock
+   icon's menu: MemoRS Tray quits and stops the servers it started.
+
 The Summarize popup, in an Ask window with Claude Code installed:
 
 1. An empty conversation shows no **Summarize…**. Ask a question: once the answer is in,

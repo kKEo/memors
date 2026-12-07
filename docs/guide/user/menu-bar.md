@@ -421,6 +421,13 @@ pointer; the window's close box closes the whole window. If a form has changes y
 you changed (their names, never what you typed): **Keep Editing** returns to the form,
 **Discard** closes it and drops the changes. A window with nothing changed closes at once.
 
+While a window is open, MemoRS Tray also has an icon in the Dock and a place in the ⌘⇥
+switcher, so you can get back to a window that is behind others or minimized. When the last
+window closes, the icon leaves the Dock and MemoRS Tray is in the menu bar only, as before.
+**Quit** in the Dock icon's menu is the same as **Quit MemoRS Tray** in the menu-bar menu: it
+stops the servers MemoRS Tray started (unless *stop on quit* is off). ⌘Q does nothing in a
+window, so a slip of the hand does not stop your servers.
+
 The window shows what is saved in `~/.memors-mcp/tray.json`. You can also edit the file by hand:
 
 ```json
