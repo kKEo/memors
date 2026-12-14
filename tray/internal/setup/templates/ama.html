@@ -58,7 +58,6 @@ it goes to the sources picked. */}}
 {{/* ama_past is the left pane: the window's conversations from the record. */}}
 {{define "ama_past"}}
 <aside class="past" aria-label="Conversations">
-<form method="post" action="/ama/clear" class="new"><button{{if .Live}} disabled{{end}} title="Start a new conversation; this one stays in the list">New conversation</button></form>
 <h2>Conversations</h2>
 {{- if .Past}}
 <ul>
@@ -79,6 +78,7 @@ it goes to the sources picked. */}}
 {{- else}}
 <p class="none">Conversations show up here once a question is answered.</p>
 {{- end}}
+<form method="post" action="/ama/clear" class="new"><button{{if .Live}} disabled{{end}} title="Start a new conversation; this one stays in the list">New conversation</button></form>
 </aside>
 {{- end}}
 

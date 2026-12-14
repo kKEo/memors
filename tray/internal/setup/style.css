@@ -284,10 +284,15 @@ body.chat .mark svg { width: 16px; height: 16px; }
 .bottom.stopbar { z-index: 0; }
 
 aside.past {
-  grid-row: 2 / 4; grid-column: 1; overflow-y: auto; padding: 12px 10px 16px;
+  grid-row: 2 / 4; grid-column: 1; overflow-y: auto; padding: 0 10px;
+  display: flex; flex-direction: column;
   background: var(--panel); border-right: 1px solid var(--line); font-size: 13px;
 }
-aside.past form.new button { width: 100%; }
+/* New conversation sits at the bottom of the pane, in view however long the
+   list grows; dark green in both appearances. */
+aside.past form.new { margin-top: auto; position: sticky; bottom: 0; padding: 12px 0 16px; background: var(--panel); }
+aside.past form.new button { width: 100%; background: #1f5c4f; border-color: #1f5c4f; color: #fff; font-weight: 600; }
+aside.past form.new button:hover:not(:disabled) { background: #184a3f; border-color: #184a3f; }
 aside.past h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 16px 6px 6px; }
 aside.past ul { list-style: none; margin: 0; padding: 0; }
 aside.past li { margin: 0 0 2px; }
