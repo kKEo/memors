@@ -343,10 +343,9 @@ func renderBookContents(book *Book, links *exportLinks, from string) string {
 		entry("", *book.Overview)
 	}
 	for _, c := range book.Chapters {
-		switch {
-		case c.Page == nil:
+		if c.Page == nil {
 			fmt.Fprintf(&b, "- %s (not written yet)\n", mdText(c.Title))
-		default:
+		} else {
 			entry("", *c.Page)
 		}
 		for _, m := range c.Members {

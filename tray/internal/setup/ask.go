@@ -44,6 +44,7 @@ type conversation struct {
 	id      string // in the record on disk, which keeps it after the window forgets it
 	history []exchange
 	live    *liveTurn // the question claude is answering now
+	pick    *amaPick  // the Ask Me Anything window's sources for the next question; nil until it picks
 }
 
 // exchange is a question and what came of it: an answer, a failure, or
@@ -65,6 +66,9 @@ type exchange struct {
 	// Carried is set when the exchange is the write-up of another
 	// conversation that this one was begun from; Question then says which.
 	Carried bool
+	// Pick is the sources an Ask Me Anything question went to; nil in
+	// the Ask window.
+	Pick *amaPick
 }
 
 // Answered reports whether the exchange is context for a follow-up.
@@ -106,31 +110,62 @@ func (s source) Label() string {
 	return strings.TrimPrefix(s.URI, "memo://")
 }
 
-// step is one call to a knowledge-base tool.
+// step is one call to a knowledge-base tool, or, in the Ask Me Anything
+// window, a web tool.
 type step struct {
 	Tool, Detail string
+	// Where names the knowledge base the tool went to, in the Ask Me
+	// Anything window, or is ask.WebSource; empty in the Ask window.
+	Where string
 }
 
 // Verb says what the step does; Detail, when there is one, follows it.
 func (s step) Verb() string {
+	kb := "the knowledge base"
+	if s.Where != "" && s.Where != ask.WebSource {
+		kb = s.Where
+	}
 	switch s.Tool {
-	case "search":
+	case "WebSearch":
 		if s.Detail == "" {
-			return "Searching the knowledge base"
+			return "Searching the web"
+		}
+		return "Searching the web for"
+	case "WebFetch":
+		if s.Detail == "" {
+			return "Reading a web page"
+		}
+		return "Reading"
+	case "search":
+		switch {
+		case s.Detail == "":
+			return "Searching " + kb
+		case s.Where != "":
+			return "Searching " + kb + " for"
 		}
 		return "Searching for"
 	case "read":
-		if s.Detail == "" {
+		switch {
+		case s.Detail == "" && s.Where != "":
+			return "Reading a memory in " + kb
+		case s.Detail == "":
 			return "Reading a memory"
+		case s.Where != "":
+			return "Reading in " + kb
 		}
 		return "Reading"
 	case "explore":
-		if s.Detail == "" {
+		switch {
+		case s.Detail == "" && s.Where != "":
+			return "Exploring connections in " + kb
+		case s.Detail == "":
 			return "Exploring connections"
+		case s.Where != "":
+			return "Exploring in " + kb
 		}
 		return "Exploring"
 	case "status":
-		return "Checking what the knowledge base holds"
+		return "Checking what " + kb + " holds"
 	case "compact":
 		return "Looking for what needs writing"
 	case "submit":
@@ -163,7 +198,9 @@ const (
 func (s step) Mark() bool { return strings.HasPrefix(s.Tool, "#") }
 
 // Quoted reports whether Detail is words (a search), not an address.
-func (s step) Quoted() bool { return s.Tool == "search" || s.Tool == "remember" }
+func (s step) Quoted() bool {
+	return s.Tool == "search" || s.Tool == "remember" || s.Tool == "WebSearch"
+}
 
 // liveTurn is a question on its way to an answer.
 type liveTurn struct {
@@ -178,7 +215,38 @@ type liveTurn struct {
 	// names the memories the summarized answers cite.
 	summary *ask.Summary
 	titles  map[string]string
-	stream  // what claude has done so far; done closes once the exchange is in the history
+	pick    *amaPick // the sources of an Ask Me Anything question
+	stream           // what claude has done so far; done closes once the exchange is in the history
+}
+
+// target is where a window's questions go: one server's knowledge base
+// (the Ask window), or the sources of an Ask Me Anything question.
+type target struct {
+	key  string // the conversation's key in Server.asks
+	kb   string // the knowledge base, for the record; empty for Ask Me Anything
+	what string // names the run in the log
+	ask  func(ctx context.Context, question string, history []ask.Exchange, progress func(ask.Event)) (ask.Answer, error)
+	// link is the link that shows a cited memo:// address, given the
+	// knowledge base each address came from (ask.Answer.Origins); "" for
+	// none.
+	link func(uri string, origins map[string]string) string
+	// where names an event's Source in the steps; nil when events have
+	// none.
+	where func(source string) string
+	pick  *amaPick
+	web   bool // the answer's web links are listed with its sources
+}
+
+// askTarget is the Ask window of server, which v describes.
+func (s *Server) askTarget(server string, v menu.ServerView) target {
+	srv := ask.Server{URL: v.URL, Auth: v.Auth, TokenFile: v.TokenFile, DefaultTokenFile: filepath.Join(s.d.Home, "http-token"), MTLS: v.MTLS}
+	return target{
+		key: server, kb: v.KB, what: "ask " + srv.URL,
+		ask: func(ctx context.Context, q string, h []ask.Exchange, progress func(ask.Event)) (ask.Answer, error) {
+			return s.d.Ask(ctx, srv, q, h, progress)
+		},
+		link: func(uri string, _ map[string]string) string { return memoLink(server, uri) },
+	}
 }
 
 // starters are the questions an empty conversation offers; any knowledge
@@ -341,7 +409,7 @@ func (s *Server) askQuestion(w http.ResponseWriter, r *http.Request) {
 	}
 	server := r.PostForm.Get("server")
 	if v, ok := s.askFor(server); ok {
-		s.begin(server, v, r.PostForm.Get("question"), nil, false)
+		s.begin(s.askTarget(server, v), r.PostForm.Get("question"), nil, false)
 	}
 	http.Redirect(w, r, askURL(server), http.StatusSeeOther)
 }
@@ -351,7 +419,7 @@ func (s *Server) askQuestion(w http.ResponseWriter, r *http.Request) {
 func (s *Server) askRetry(w http.ResponseWriter, r *http.Request) {
 	server := r.FormValue("server")
 	if v, ok := s.askFor(server); ok {
-		s.begin(server, v, "", nil, true)
+		s.begin(s.askTarget(server, v), "", nil, true)
 	}
 	http.Redirect(w, r, askURL(server), http.StatusSeeOther)
 }
@@ -368,7 +436,7 @@ func (s *Server) askSummary(w http.ResponseWriter, r *http.Request) {
 	server := r.PostForm.Get("server")
 	if v, ok := s.askFor(server); ok && s.d.Summarize != nil {
 		sum := ask.Summary{Style: r.PostForm.Get("style"), Details: r.PostForm.Get("details")}.Normal()
-		s.begin(server, v, "", &sum, false)
+		s.begin(s.askTarget(server, v), "", &sum, false)
 	}
 	http.Redirect(w, r, askURL(server), http.StatusSeeOther)
 }
@@ -384,7 +452,7 @@ func (s *Server) askRegenerate(w http.ResponseWriter, r *http.Request) {
 	server := r.PostForm.Get("server")
 	if v, ok := s.askFor(server); ok && s.d.Summarize != nil {
 		sum := ask.Summary{Style: r.PostForm.Get("style"), Details: r.PostForm.Get("details"), Revise: r.PostForm.Get("from") != "conversation"}
-		s.begin(server, v, "", &sum, true)
+		s.begin(s.askTarget(server, v), "", &sum, true)
 	}
 	http.Redirect(w, r, askURL(server), http.StatusSeeOther)
 }
@@ -394,9 +462,9 @@ func (s *Server) askRegenerate(w http.ResponseWriter, r *http.Request) {
 // exchange's question or write-up, which it replaces; with again and sum
 // too, the newest exchange is a write-up that sum writes again, revising
 // it when sum.Revise says so.
-func (s *Server) begin(server string, v menu.ServerView, question string, sum *ask.Summary, again bool) {
+func (s *Server) begin(t target, question string, sum *ask.Summary, again bool) {
 	s.mu.Lock()
-	c := s.conv(server)
+	c := s.conv(t.key)
 	if c.live != nil { // one at a time; the page has no question box meanwhile
 		s.mu.Unlock()
 		return
@@ -444,7 +512,7 @@ func (s *Server) begin(server string, v menu.ServerView, question string, sum *a
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	now := time.Now()
-	lt := &liveTurn{question: question, kb: v.KB, started: now, id: asklog.NewID(now), conv: c.id, stream: newStream(cancel), summary: sum}
+	lt := &liveTurn{question: question, kb: t.kb, started: now, id: asklog.NewID(now), conv: c.id, stream: newStream(cancel), summary: sum, pick: t.pick}
 	if again {
 		lt.replaces = last.ID
 	}
@@ -478,29 +546,33 @@ func (s *Server) begin(server string, v menu.ServerView, question string, sum *a
 	c.live = lt
 	lt.context = len(history)
 	s.mu.Unlock()
-	srv := ask.Server{URL: v.URL, Auth: v.Auth, TokenFile: v.TokenFile, DefaultTokenFile: filepath.Join(s.d.Home, "http-token"), MTLS: v.MTLS}
-	go s.answer(ctx, server, c, lt, srv, history)
+	go s.answer(ctx, t, c, lt, history)
 }
 
-func (s *Server) answer(ctx context.Context, server string, c *conversation, lt *liveTurn, srv ask.Server, history []ask.Exchange) {
+func (s *Server) answer(ctx context.Context, t target, c *conversation, lt *liveTurn, history []ask.Exchange) {
 	defer lt.cancel()
-	progress := func(e ask.Event) { s.push(&lt.stream, e) }
+	progress := func(e ask.Event) {
+		if t.where != nil && e.Source != "" {
+			e.Source = t.where(e.Source)
+		}
+		s.push(&lt.stream, e)
+	}
 	var a ask.Answer
 	var err error
 	if lt.summary != nil {
 		a, err = s.d.Summarize(ctx, *lt.summary, history, progress)
 		a.Titles = lt.titles // a write-up cites what the answers cited
 	} else {
-		a, err = s.d.Ask(ctx, srv, lt.question, history, progress)
+		a, err = t.ask(ctx, lt.question, history, progress)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	defer close(lt.done)
-	ex := exchange{Exchange: ask.Exchange{Question: lt.question}, ID: lt.id, Summary: lt.summary}
+	ex := exchange{Exchange: ask.Exchange{Question: lt.question}, ID: lt.id, Summary: lt.summary, Pick: lt.pick}
 	text := ""
 	for _, e := range lt.events {
 		if e.Tool != "" {
-			ex.Steps = append(ex.Steps, step{Tool: e.Tool, Detail: e.Detail})
+			ex.Steps = append(ex.Steps, step{Tool: e.Tool, Detail: e.Detail, Where: e.Source})
 			text = ""
 		} else {
 			text += e.Text
@@ -512,24 +584,24 @@ func (s *Server) answer(ctx context.Context, server string, c *conversation, lt 
 	switch {
 	case err == nil:
 		ex.Took, ex.Turns = a.Took.Round(time.Second).String(), a.Turns
-		fill(&ex, server, a.Text, a.Titles)
+		fillWith(&ex, a.Text, a.Titles, func(uri string) string { return t.link(uri, a.Origins) }, t.web)
 	case errors.Is(err, ask.ErrStopped):
 		ex.Stopped = true
-		fill(&ex, server, strings.TrimSpace(text), nil) // what there was of the answer
+		fillWith(&ex, strings.TrimSpace(text), nil, func(uri string) string { return t.link(uri, nil) }, t.web) // what there was of the answer
 	default:
 		if lt.summary != nil {
-			s.d.Logf("summarize %s: %v", srv.URL, err)
+			s.d.Logf("summarize (%s): %v", t.what, err)
 		} else {
-			s.d.Logf("ask %s: %v", srv.URL, err)
+			s.d.Logf("%s: %v", t.what, err)
 		}
 		ex.Err = err.Error()
 	}
 	// The record keeps every question, also one whose conversation was
 	// cleared while claude worked: it was asked, and it cost what it cost.
-	if err := s.asklog.Append(logEntry(server, lt, ex, a)); err != nil {
+	if err := s.asklog.Append(logEntry(t.key, lt, ex, a)); err != nil {
 		s.d.Logf("ask history: %v", err)
 	}
-	if s.asks[server] != c || c.live != lt { // cleared meanwhile
+	if s.asks[t.key] != c || c.live != lt { // cleared meanwhile
 		return
 	}
 	c.live = nil
@@ -558,7 +630,13 @@ func logEntry(server string, lt *liveTurn, ex exchange, run ask.Answer) asklog.E
 		e.DurationMS = time.Since(lt.started).Milliseconds()
 	}
 	for _, st := range ex.Steps {
-		e.Steps = append(e.Steps, asklog.Step{Tool: st.Tool, Detail: st.Detail})
+		e.Steps = append(e.Steps, asklog.Step{Tool: st.Tool, Detail: st.Detail, Source: st.Where})
+	}
+	if lt.pick != nil {
+		e.AMA, e.Server, e.Sources = true, "", lt.pick.sources()
+		if len(run.Origins) > 0 {
+			e.Origins = run.Origins
+		}
 	}
 	return e
 }
@@ -587,14 +665,25 @@ func fillRun(e *asklog.Entry, run ask.Answer) {
 // fill renders an answer and lists the memories it cites, each linked to
 // its page on the server.
 func fill(ex *exchange, server, text string, titles map[string]string) {
+	fillWith(ex, text, titles, func(uri string) string { return memoLink(server, uri) }, false)
+}
+
+// fillWith renders an answer and lists the memories it cites, each with
+// the link href gives it (none when href gives ""), and, with web, the web
+// pages it links to.
+func fillWith(ex *exchange, text string, titles map[string]string, href func(uri string) string, web bool) {
 	if text == "" {
 		return
 	}
-	href := func(uri string) string { return memoLink(server, uri) }
 	ex.Answer, ex.HTML = text, memomd.Render(text, href)
 	for _, uri := range memomd.URIs(text) {
 		if h := href(uri); h != "" {
 			ex.Sources = append(ex.Sources, source{URI: uri, Title: titles[uri], Href: h})
+		}
+	}
+	if web {
+		for _, u := range webLinks(text) {
+			ex.Sources = append(ex.Sources, source{URI: u, Title: webTitle(u), Href: u})
 		}
 	}
 }
@@ -626,9 +715,16 @@ func (s *Server) askOpen(w http.ResponseWriter, r *http.Request) {
 // claude to go so the page comes back with what there was.
 func (s *Server) askStop(w http.ResponseWriter, r *http.Request) {
 	server := r.FormValue("server")
+	s.stopConv(r, server)
+	http.Redirect(w, r, askURL(server), http.StatusSeeOther)
+}
+
+// stopConv stops the question the conversation at key is answering, and
+// waits a moment for claude to go.
+func (s *Server) stopConv(r *http.Request, key string) {
 	s.mu.Lock()
 	var lt *liveTurn
-	if c := s.asks[server]; c != nil {
+	if c := s.asks[key]; c != nil {
 		lt = c.live
 	}
 	s.mu.Unlock()
@@ -640,44 +736,58 @@ func (s *Server) askStop(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 		}
 	}
-	http.Redirect(w, r, askURL(server), http.StatusSeeOther)
 }
 
 // askClear forgets the conversation, and stops the question being
 // answered.
 func (s *Server) askClear(w http.ResponseWriter, r *http.Request) {
 	server := r.FormValue("server")
+	s.clearConv(server)
+	http.Redirect(w, r, askURL(server), http.StatusSeeOther)
+}
+
+// clearConv forgets the conversation at key, and stops the question it is
+// answering.
+func (s *Server) clearConv(key string) {
 	s.mu.Lock()
-	if c := s.asks[server]; c != nil && c.live != nil {
+	defer s.mu.Unlock()
+	if c := s.asks[key]; c != nil && c.live != nil {
 		c.live.cancel()
 	}
-	delete(s.asks, server)
-	s.mu.Unlock()
-	http.Redirect(w, r, askURL(server), http.StatusSeeOther)
+	delete(s.asks, key)
 }
 
 // askCopy puts one answer on the clipboard, and comes back to it.
 func (s *Server) askCopy(w http.ResponseWriter, r *http.Request) {
 	server := r.FormValue("server")
 	v := url.Values{"server": {server}}
-	i, err := parseIndex(r.FormValue("n"))
+	back := "/ask?" + v.Encode()
+	if i, ok := s.copyAnswer(server, r.FormValue("n")); ok {
+		v.Set("copied", strconv.Itoa(i))
+		back = "/ask?" + v.Encode() + "#m" + strconv.Itoa(i) // back to the buttons, not the top of the answer
+	}
+	http.Redirect(w, r, back, http.StatusSeeOther)
+}
+
+// copyAnswer puts the n-th answer of the conversation at key on the
+// clipboard; it reports the answer's number and whether it was copied.
+func (s *Server) copyAnswer(key, n string) (int, bool) {
+	i, err := parseIndex(n)
 	s.mu.Lock()
-	c := s.conv(server)
+	c := s.conv(key)
 	text := ""
 	if err == nil && i >= 1 && i <= len(c.history) {
 		text = c.history[i-1].Answer
 	}
 	s.mu.Unlock()
-	back := "/ask?" + v.Encode()
-	if text != "" {
-		if err := s.d.Copy(text); err != nil {
-			s.d.Logf("copy: %v", err)
-		} else {
-			v.Set("copied", strconv.Itoa(i))
-			back = "/ask?" + v.Encode() + "#m" + strconv.Itoa(i) // back to the buttons, not the top of the answer
-		}
+	if text == "" {
+		return 0, false
 	}
-	http.Redirect(w, r, back, http.StatusSeeOther)
+	if err := s.d.Copy(text); err != nil {
+		s.d.Logf("copy: %v", err)
+		return 0, false
+	}
+	return i, true
 }
 
 // parseIndex reads a 1-based answer number.

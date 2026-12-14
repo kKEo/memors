@@ -73,12 +73,20 @@ type Entry struct {
 	Details string `json:"details,omitempty"`
 	Revised bool   `json:"revised,omitempty"`
 	// From is the write-up a KindCarried entry carries over.
-	From     string `json:"from,omitempty"`
-	Question string `json:"question"`
-	Answer   string `json:"answer,omitempty"` // markdown, as claude wrote it
-	Outcome  string `json:"outcome"`
-	Error    string `json:"error,omitempty"`
-	Steps    []Step `json:"steps,omitempty"`
+	From string `json:"from,omitempty"`
+	// AMA marks an entry from the Ask Me Anything window, which has no
+	// Server or KB: Sources names the knowledge bases it went to, and
+	// "web"; none means the model answered alone. Origins gives, for each
+	// memo:// address the knowledge bases returned, the server key of the
+	// one it came from.
+	AMA      bool              `json:"ama,omitempty"`
+	Sources  []string          `json:"sources,omitempty"`
+	Origins  map[string]string `json:"origins,omitempty"`
+	Question string            `json:"question"`
+	Answer   string            `json:"answer,omitempty"` // markdown, as claude wrote it
+	Outcome  string            `json:"outcome"`
+	Error    string            `json:"error,omitempty"`
+	Steps    []Step            `json:"steps,omitempty"`
 	// Titles names the memo:// addresses the knowledge base returned.
 	Titles map[string]string `json:"titles,omitempty"`
 
@@ -127,6 +135,9 @@ type ModelUse struct {
 type Step struct {
 	Tool   string `json:"tool"`
 	Detail string `json:"detail,omitempty"`
+	// Source names the knowledge base the tool went to, or "web", for a
+	// question asked in the Ask Me Anything window.
+	Source string `json:"source,omitempty"`
 }
 
 // MaxBytes is the size the file is kept under: once an entry takes it

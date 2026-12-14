@@ -278,6 +278,10 @@ type Answer struct {
 	// Titles names the memo:// addresses the knowledge base's tools
 	// returned while claude worked, where a result gave a title.
 	Titles map[string]string
+	// Origins names, for a question with several knowledge bases (AskAny),
+	// the key of the knowledge base whose tool returned each memo://
+	// address: the same address can mean different things in two of them.
+	Origins map[string]string
 }
 
 // Usage is the tokens one question took, summed over its steps.
@@ -311,6 +315,10 @@ type Event struct {
 	Tool   string // the tool called (search, read, explore, status); empty for text
 	Detail string // what the tool was asked: the query or the address
 	Text   string // more of the text claude is writing
+	// Source is where the tool looked, for a question with several
+	// sources (AskAny): the knowledge base's NamedServer.Key, or WebSource.
+	// Empty otherwise.
+	Source string
 }
 
 // Binary returns the claude to run: the configured path, else one on PATH
@@ -375,21 +383,11 @@ var MemorsTools = []string{"ingest", "search", "read", "remember", "forget", "pr
 // argsWith is args with the server's tools narrowed to tools; nil allows
 // them all.
 func argsWith(system, mcpConfig, prompt string, o Options, tools []string) []string {
-	args := []string{
-		"-p", "--output-format", "stream-json", "--verbose", // one JSON event per line, as claude works
-		"--include-partial-messages", // the answer's text as it is written
-		"--setting-sources", "",      // no user or project settings: no plugins, hooks or MCP servers from them
-		"--strict-mcp-config",      // no MCP servers but the one named next, if any
-		"--disable-slash-commands", // no skills or commands
-		"--tools", "",              // no built-in tools
-		"--no-session-persistence",
-		"--max-turns", strconv.Itoa(o.turns()),
-		"--system-prompt", system,
-	}
+	var mcp []string
 	switch {
 	case mcpConfig == "":
 	case tools == nil:
-		args = append(args, "--mcp-config", mcpConfig, "--allowedTools", "mcp__memors__*")
+		mcp = []string{"--mcp-config", mcpConfig, "--allowedTools", "mcp__memors__*"}
 	default:
 		var allow, deny []string
 		for _, t := range MemorsTools {
@@ -399,8 +397,27 @@ func argsWith(system, mcpConfig, prompt string, o Options, tools []string) []str
 				deny = append(deny, toolPrefix+t)
 			}
 		}
-		args = append(args, "--mcp-config", mcpConfig, "--allowedTools", strings.Join(allow, ","), "--disallowedTools", strings.Join(deny, ","))
+		mcp = []string{"--mcp-config", mcpConfig, "--allowedTools", strings.Join(allow, ","), "--disallowedTools", strings.Join(deny, ",")}
 	}
+	return build(system, "", mcp, prompt, o)
+}
+
+// build is the command line: claude isolated, with only the built-in tools
+// named in builtins (comma-separated; "" for none) and the flags in extra
+// that attach and allow MCP tools.
+func build(system, builtins string, extra []string, prompt string, o Options) []string {
+	args := []string{
+		"-p", "--output-format", "stream-json", "--verbose", // one JSON event per line, as claude works
+		"--include-partial-messages", // the answer's text as it is written
+		"--setting-sources", "",      // no user or project settings: no plugins, hooks or MCP servers from them
+		"--strict-mcp-config",      // no MCP servers but the one named next, if any
+		"--disable-slash-commands", // no skills or commands
+		"--tools", builtins,        // no built-in tools but these
+		"--no-session-persistence",
+		"--max-turns", strconv.Itoa(o.turns()),
+		"--system-prompt", system,
+	}
+	args = append(args, extra...)
 	if o.Model != "" {
 		args = append(args, "--model", o.Model)
 	}
@@ -522,6 +539,15 @@ func SummaryPrompt(sum Summary, history []Exchange) string {
 
 // MCPConfig is the --mcp-config content for srv.
 func MCPConfig(srv Server) ([]byte, error) {
+	entry, err := mcpEntry(srv)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(map[string]any{"mcpServers": map[string]any{"memors": entry}})
+}
+
+// mcpEntry is srv's entry in an MCP configuration.
+func mcpEntry(srv Server) (map[string]any, error) {
 	if srv.MTLS {
 		return nil, ErrMTLS
 	}
@@ -537,7 +563,7 @@ func MCPConfig(srv Server) ([]byte, error) {
 		}
 		entry["headers"] = map[string]string{"Authorization": "Bearer " + tok}
 	}
-	return json.Marshal(map[string]any{"mcpServers": map[string]any{"memors": entry}})
+	return entry, nil
 }
 
 // Runner runs claude.
@@ -657,6 +683,12 @@ func (r *Runner) prepare() (Options, string, error) {
 // directory holding the MCP configuration cfg (when there is one), whose
 // path args is given. what names the run in the log.
 func (r *Runner) run(ctx context.Context, o Options, bin, what string, cfg []byte, args func(cfgPath string) []string, progress func(Event)) (Answer, error) {
+	return r.runWith(ctx, o, bin, what, cfg, nil, args, progress)
+}
+
+// runWith is run for a question with several MCP servers: labels names,
+// by MCP server name, what each one is called in events and origins.
+func (r *Runner) runWith(ctx context.Context, o Options, bin, what string, cfg []byte, labels map[string]string, args func(cfgPath string) []string, progress func(Event)) (Answer, error) {
 	dir, err := os.MkdirTemp("", "memors-ask-")
 	if err != nil {
 		return Answer{}, err
@@ -691,7 +723,7 @@ func (r *Runner) run(ctx context.Context, o Options, bin, what string, cfg []byt
 	var res result
 	runErr := cmd.Start()
 	if runErr == nil {
-		res = readStream(stdout, progress)
+		res = readStream(stdout, labels, progress)
 		runErr = cmd.Wait()
 	}
 	took := time.Since(started)
@@ -726,7 +758,7 @@ func (r *Runner) run(ctx context.Context, o Options, bin, what string, cfg []byt
 	if res.IsError {
 		return run, fmt.Errorf("claude: %s", strings.TrimSpace(res.Result))
 	}
-	run.Text, run.Titles = strings.TrimSpace(res.Result), res.titles
+	run.Text, run.Titles, run.Origins = strings.TrimSpace(res.Result), res.titles, res.origins
 	return run, nil
 }
 
@@ -744,9 +776,10 @@ type result struct {
 	SessionID  string                `json:"session_id"`
 	Subtype    string                `json:"subtype"`
 
-	seen   bool              // a result line arrived
-	titles map[string]string // memo:// address to title, from tool results
-	other  string            // output that was not an event, for an error message
+	seen    bool              // a result line arrived
+	titles  map[string]string // memo:// address to title, from tool results
+	origins map[string]string // memo:// address to the key of the knowledge base that returned it
+	other   string            // output that was not an event, for an error message
 }
 
 // models names the models that worked, in a fixed order.
@@ -796,8 +829,12 @@ const toolPrefix = "mcp__memors__"
 // readStream follows claude's output to its end, reporting tool calls and
 // text to progress, and returns the result line. A plain JSON result (an
 // older claude, or one that failed before it started) is read as well.
-func readStream(out io.Reader, progress func(Event)) result {
+// labels, when not nil, names the MCP servers of a question with several
+// sources (AskAny): their events carry the label as Source, and each
+// memo:// address a tool returned is noted with the label it came from.
+func readStream(out io.Reader, labels map[string]string, progress func(Event)) result {
 	var res result
+	calls := map[string]string{} // tool_use id to the label of the source it went to
 	emit := func(e Event) {
 		if progress != nil {
 			progress(e)
@@ -827,7 +864,11 @@ func readStream(out io.Reader, progress func(Event)) result {
 					for _, b := range blocks(l.Message.Content) {
 						switch b.Type {
 						case "tool_use":
-							emit(Event{Tool: strings.TrimPrefix(b.Name, toolPrefix), Detail: toolDetail(b.Input)})
+							tool, source := toolName(b.Name, labels)
+							if b.ID != "" && source != "" {
+								calls[b.ID] = source
+							}
+							emit(Event{Tool: tool, Detail: toolDetail(b.Input), Source: source})
 						case "text":
 							if !partial && b.Text != "" {
 								emit(Event{Text: b.Text})
@@ -835,18 +876,22 @@ func readStream(out io.Reader, progress func(Event)) result {
 						}
 					}
 				case "user":
+					origin := "" // of the message's first tool result, for the result claude adds beside the blocks
 					for _, b := range blocks(l.Message.Content) {
 						if b.Type == "tool_result" {
-							res.noteTitles(b.Content)
+							if origin == "" {
+								origin = calls[b.ToolUseID]
+							}
+							res.noteTitles(b.Content, calls[b.ToolUseID])
 						}
 					}
-					res.noteTitles(l.ToolUseResult)
+					res.noteTitles(l.ToolUseResult, origin)
 				case "result", "":
-					titles, other := res.titles, res.other
+					titles, origins, other := res.titles, res.origins, res.other
 					if json.Unmarshal(line, &res) == nil {
 						res.seen = true
 					}
-					res.titles, res.other = titles, other
+					res.titles, res.origins, res.other = titles, origins, other
 				}
 			}
 		}
@@ -858,11 +903,13 @@ func readStream(out io.Reader, progress func(Event)) result {
 
 // block is one part of a message's content.
 type block struct {
-	Type    string          `json:"type"`
-	Text    string          `json:"text"`
-	Name    string          `json:"name"`
-	Input   json.RawMessage `json:"input"`
-	Content json.RawMessage `json:"content"`
+	Type      string          `json:"type"`
+	Text      string          `json:"text"`
+	ID        string          `json:"id"`          // a tool_use's id
+	ToolUseID string          `json:"tool_use_id"` // the tool_use a tool_result answers
+	Name      string          `json:"name"`
+	Input     json.RawMessage `json:"input"`
+	Content   json.RawMessage `json:"content"`
 }
 
 func blocks(content json.RawMessage) []block {
@@ -878,7 +925,7 @@ func toolDetail(input json.RawMessage) string {
 	if json.Unmarshal(input, &in) != nil {
 		return ""
 	}
-	for _, key := range []string{"query", "uri", "entity", "topic", "name", "title", "statement", "question"} {
+	for _, key := range []string{"query", "uri", "url", "entity", "topic", "name", "title", "statement", "question"} {
 		if s, ok := in[key].(string); ok && strings.TrimSpace(s) != "" {
 			s = strings.Join(strings.Fields(s), " ")
 			if r := []rune(s); len(r) > 120 {
@@ -895,8 +942,10 @@ const maxTitles = 500
 
 // noteTitles remembers the title of every memo:// address in a tool
 // result: any object with a "uri" and a "title", however deep, also when
-// the result is JSON carried in a text block.
-func (r *result) noteTitles(raw json.RawMessage) {
+// the result is JSON carried in a text block. origin, when not empty, is
+// the label of the knowledge base the result came from, noted for each
+// address that has none yet.
+func (r *result) noteTitles(raw json.RawMessage, origin string) {
 	if len(raw) == 0 {
 		return
 	}
@@ -904,10 +953,10 @@ func (r *result) noteTitles(raw json.RawMessage) {
 	if json.Unmarshal(raw, &v) != nil {
 		return
 	}
-	r.walkTitles(v, 0)
+	r.walkTitles(v, origin, 0)
 }
 
-func (r *result) walkTitles(v any, depth int) {
+func (r *result) walkTitles(v any, origin string, depth int) {
 	if depth > 12 {
 		return
 	}
@@ -916,12 +965,12 @@ func (r *result) walkTitles(v any, depth int) {
 		if t := strings.TrimSpace(v); strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
 			var inner any
 			if json.Unmarshal([]byte(t), &inner) == nil {
-				r.walkTitles(inner, depth+1)
+				r.walkTitles(inner, origin, depth+1)
 			}
 		}
 	case []any:
 		for _, e := range v {
-			r.walkTitles(e, depth+1)
+			r.walkTitles(e, origin, depth+1)
 		}
 	case map[string]any:
 		uri, _ := v["uri"].(string)
@@ -934,8 +983,16 @@ func (r *result) walkTitles(v any, depth int) {
 				r.titles[uri] = title
 			}
 		}
+		if origin != "" && strings.HasPrefix(uri, "memo://") && len(r.origins) < maxTitles {
+			if r.origins == nil {
+				r.origins = map[string]string{}
+			}
+			if _, ok := r.origins[uri]; !ok {
+				r.origins[uri] = origin
+			}
+		}
 		for _, e := range v {
-			r.walkTitles(e, depth+1)
+			r.walkTitles(e, origin, depth+1)
 		}
 	}
 }

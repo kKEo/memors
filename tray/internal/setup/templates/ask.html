@@ -70,7 +70,6 @@ record, each a button that makes it the window's conversation again, with
 its write-ups under it. Nothing is chosen while a question is answered. */}}
 {{define "ask_past"}}
 <aside class="past" aria-label="Conversations">
-<form method="post" action="/ask/clear" class="new"><input type="hidden" name="server" value="{{.Server}}"><button{{if .Live}} disabled{{end}} title="Start a new conversation; this one stays in the list">New conversation</button></form>
 <h2>Conversations</h2>
 {{- if .Past}}
 <ul>
@@ -91,6 +90,7 @@ its write-ups under it. Nothing is chosen while a question is answered. */}}
 {{- else}}
 <p class="none">Conversations show up here once a question is answered.</p>
 {{- end}}
+<form method="post" action="/ask/clear" class="new"><input type="hidden" name="server" value="{{.Server}}"><button{{if .Live}} disabled{{end}} title="Start a new conversation; this one stays in the list">New conversation</button></form>
 </aside>
 {{- end}}
 

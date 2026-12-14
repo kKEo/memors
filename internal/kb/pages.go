@@ -212,17 +212,19 @@ func staleParents(ctx context.Context, tx *sql.Tx, id string, in PageInput) (int
 	if err != nil {
 		return 0, err
 	}
+	defer rows.Close()
 	var parents []string
 	for rows.Next() {
 		var p string
 		if err := rows.Scan(&p); err != nil {
-			rows.Close()
 			return 0, err
 		}
 		parents = append(parents, p)
 	}
-	rows.Close()
 	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	if err := rows.Close(); err != nil {
 		return 0, err
 	}
 	staled := 0

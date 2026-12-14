@@ -19,8 +19,8 @@ its own, and you can start and stop servers without a terminal.
 
 ## The setup assistant
 
-**Install or Update memors-mcp…** in the menu (or **Install memors-mcp…** at the top, when it is
-missing) walks you through four steps:
+**Servers ▸ Install or Update memors-mcp…** (or **Install memors-mcp…** at the top of the
+menu, when it is missing) walks you through four steps:
 
 1. **Welcome**: whether memors-mcp is installed, and which version.
 2. **Install**: MemoRS Tray looks up the newest release on GitHub and downloads the one for your
@@ -40,17 +40,26 @@ MemoRS Tray contacts GitHub on this Install step and for the daily update check 
 ## What the menu shows
 
 ```
-crportal · 127.0.0.1:8765 · running      ▸
-    ● claude-code 2.1.4 — search (3s)
-    ○ cursor 1.2 — idle 12m
-default · stopped                        ▸
-Start Server                             ▸
-Settings                                 ▸
+Servers (1 running)                      ▸
+    crportal · 127.0.0.1:8765 · running      ▸
+        ● claude-code 2.1.4 — search (3s)
+        ○ cursor 1.2 — idle 12m
+    default · stopped                        ▸
+    ─────────
+    Start Server                             ▸
+    Install or Update memors-mcp…
+─────────
+Ask Me Anything…
+─────────
+Settings…
+Check for Updates…
+─────────
 Quit MemoRS Tray (stops 1 server)
 ```
 
-- One line per server: its memory's name, its address and its state. The submenu (▸) has
-  everything you can do with it.
+- **Servers ▸** holds everything about your servers. Its title counts the ones that are up.
+- Inside it, one line per server: its memory's name, its address and its state. The server's
+  submenu (▸) has everything you can do with it.
 - Under each server, one line per connected agent:
   - **●** the agent is busy (the call it is running is shown) or connected and active;
   - **○** its connection is open but it has been quiet.
@@ -61,7 +70,7 @@ minutes is dropped by the server and shows up again with its next request.
 
 ## Starting and stopping servers
 
-- **Start Server ▸** lists your memories. Pick one and MemoRS Tray starts a server for it on
+- **Servers ▸ Start Server ▸** lists your memories. Pick one and MemoRS Tray starts a server for it on
   `127.0.0.1:8765`, or the next free port. It remembers the address, so the URL you give your
   agents never changes. **Add Server…** at the bottom of that list opens the form that sets up
   a server for a knowledge base that does not exist yet, with its own address and access setting.

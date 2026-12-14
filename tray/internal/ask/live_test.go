@@ -1,6 +1,7 @@
 package ask
 
 import (
+	"cmp"
 	"context"
 	"net"
 	"net/http"
@@ -33,38 +34,9 @@ func TestLiveJobTools(t *testing.T) {
 		model = "haiku"
 	}
 
-	// A server on a free loopback port, with an empty knowledge base.
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := ln.Addr().String()
-	ln.Close()
-	home := t.TempDir()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
-	srv := exec.CommandContext(ctx, bin, "serve", "--http", addr)
-	srv.Env = append(os.Environ(), "MEMORS_HOME="+home, "MEMORS_KB=scratch")
-	log := &lockedLog{}
-	srv.Stdout, srv.Stderr = log, log
-	if err := srv.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = srv.Process.Kill(); _, _ = srv.Process.Wait() })
-	base := "http://" + addr
-	up := false
-	for i := 0; i < 150 && !up; i++ {
-		if resp, err := http.Get(base + "/live.json"); err == nil {
-			resp.Body.Close()
-			up = resp.StatusCode == 200
-		}
-		if !up {
-			time.Sleep(200 * time.Millisecond)
-		}
-	}
-	if !up {
-		t.Fatalf("the server did not come up:\n%s", log.String())
-	}
+	base, log := liveServer(ctx, t, bin, "scratch")
 
 	r := &Runner{Logf: t.Logf, Options: func() (Options, error) { return Options{Binary: claude}, nil }}
 	var called []string
@@ -110,6 +82,123 @@ func TestLiveJobTools(t *testing.T) {
 	}
 	if strings.Contains(log.String(), "promote") {
 		t.Errorf("the server saw a promote call")
+	}
+}
+
+// liveServer starts memors-mcp (bin) on a free loopback port, with an
+// empty knowledge base kb in a home of its own, and waits for it to answer.
+func liveServer(ctx context.Context, t *testing.T, bin, kb string) (string, *lockedLog) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	ln.Close()
+	srv := exec.CommandContext(ctx, bin, "serve", "--http", addr)
+	srv.Env = append(os.Environ(), "MEMORS_HOME="+t.TempDir(), "MEMORS_KB="+kb)
+	log := &lockedLog{}
+	srv.Stdout, srv.Stderr = log, log
+	if err := srv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.Process.Kill(); _, _ = srv.Process.Wait() })
+	base := "http://" + addr
+	for i := 0; i < 150; i++ {
+		if resp, err := http.Get(base + "/live.json"); err == nil {
+			resp.Body.Close()
+			if resp.StatusCode == 200 {
+				return base, log
+			}
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Fatalf("the server did not come up:\n%s", log.String())
+	return "", nil
+}
+
+// TestLiveAskAny asks the real Claude Code a question with two knowledge
+// bases and the web, and one with no sources, to see that each source's
+// tools are there and named as such, that the knowledge bases offer their
+// read-only tools only, and that with no sources claude has no tools. It
+// is switched on as TestLiveJobTools is; MEMORS_TRAY_LIVE_WEB=0 leaves the
+// web out, for a sign-in without web search.
+func TestLiveAskAny(t *testing.T) {
+	bin := os.Getenv("MEMORS_TRAY_E2E_BIN")
+	if os.Getenv("MEMORS_TRAY_LIVE_CLAUDE") != "1" || bin == "" {
+		t.Skip("set MEMORS_TRAY_LIVE_CLAUDE=1 and MEMORS_TRAY_E2E_BIN to run this against the real Claude Code")
+	}
+	claude, err := Binary("")
+	if err != nil {
+		t.Skip(err)
+	}
+	model := cmp.Or(os.Getenv("MEMORS_TRAY_LIVE_MODEL"), "haiku")
+	web := os.Getenv("MEMORS_TRAY_LIVE_WEB") != "0"
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	defer cancel()
+	workURL, workLog := liveServer(ctx, t, bin, "work")
+	homeURL, homeLog := liveServer(ctx, t, bin, "home")
+	r := &Runner{Logf: t.Logf, Options: func() (Options, error) {
+		return Options{Binary: claude, Model: model, MaxTurns: 10, Timeout: 3 * time.Minute, MaxBudgetUSD: 0.5}, nil
+	}}
+
+	src := Sources{KBs: []NamedServer{
+		{Key: workURL, Label: "work", Server: Server{URL: workURL}},
+		{Key: homeURL, Label: "home", Server: Server{URL: homeURL}},
+	}, Web: web}
+	prompt := `Call the status tool of each knowledge base once. `
+	if web {
+		prompt += `Then search the web once for "Model Context Protocol". `
+	}
+	prompt += `Finally answer with one line: TOOLS: followed by the names of every tool available to you, separated by commas.`
+	var events []Event
+	a, err := r.AskAny(ctx, src, prompt, nil, func(e Event) {
+		if e.Tool != "" {
+			events = append(events, e)
+		}
+	})
+	if err != nil {
+		t.Fatalf("ask: %v\nanswer so far: %+v", err, a)
+	}
+	t.Logf("events %+v; $%.4f; answer:\n%s", events, a.Cost, a.Text)
+	went := map[string]bool{}
+	for _, e := range events {
+		went[e.Source] = true
+	}
+	for _, want := range []string{workURL, homeURL} {
+		if !went[want] {
+			t.Errorf("no tool call went to %s: %+v", want, events)
+		}
+	}
+	if web && !went[WebSource] {
+		t.Errorf("no tool call went to the web: %+v", events)
+	}
+	listed := strings.ToLower(a.Text)
+	if i := strings.Index(listed, "tools:"); i >= 0 {
+		listed = listed[i:]
+	}
+	for _, denied := range []string{"ingest", "remember", "forget", "promote", "compact", "submit"} {
+		if strings.Contains(listed, "__"+denied) {
+			t.Errorf("claude lists %s among its tools:\n%s", denied, a.Text)
+		}
+	}
+	if !strings.Contains(workLog.String(), "status") || !strings.Contains(homeLog.String(), "status") {
+		t.Errorf("a server's log does not show the status call:\nwork:\n%s\nhome:\n%s", workLog.String(), homeLog.String())
+	}
+
+	// No sources: no tools.
+	var called []Event
+	a, err = r.AskAny(ctx, Sources{}, `Answer with one line: TOOLS: followed by the names of every tool available to you, or "none".`, nil, func(e Event) {
+		if e.Tool != "" {
+			called = append(called, e)
+		}
+	})
+	if err != nil {
+		t.Fatalf("model only: %v", err)
+	}
+	t.Logf("model only:\n%s", a.Text)
+	if len(called) > 0 || strings.Contains(strings.ToLower(a.Text), "mcp__") {
+		t.Errorf("model only called %+v, answered %q", called, a.Text)
 	}
 }
 

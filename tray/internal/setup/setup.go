@@ -97,6 +97,12 @@ type Deps struct {
 	// it. Nil disables the Ask page.
 	Ask        func(ctx context.Context, srv ask.Server, question string, history []ask.Exchange, progress func(ask.Event)) (ask.Answer, error)
 	FindClaude func(configured string) (string, error)
+	// AskAny answers a question from any mix of sources (*ask.Runner):
+	// the Ask Me Anything window. Servers lists the servers the menu
+	// shows, whose knowledge bases it can ask. Nil AskAny disables the
+	// window.
+	AskAny  func(ctx context.Context, src ask.Sources, question string, history []ask.Exchange, progress func(ask.Event)) (ask.Answer, error)
+	Servers func() []menu.ServerView
 	// Summarize writes a conversation up (*ask.Runner); nil leaves the
 	// Ask page without its Summarize button.
 	Summarize func(ctx context.Context, sum ask.Summary, history []ask.Exchange, progress func(ask.Event)) (ask.Answer, error)
@@ -246,6 +252,15 @@ func (s *Server) Handler() http.Handler {
 	app.HandleFunc("GET /ask/log", s.askLogPage)
 	app.HandleFunc("POST /ask/log/clear", s.askLogClear)
 	app.HandleFunc("POST /ask/log/open", s.askLogOpen)
+	app.HandleFunc("GET /ama", s.amaPage)
+	app.HandleFunc("POST /ama", s.amaQuestion)
+	app.HandleFunc("POST /ama/retry", s.amaRetry)
+	app.HandleFunc("POST /ama/summary", s.amaSummary)
+	app.HandleFunc("POST /ama/regenerate", s.amaRegenerate)
+	app.HandleFunc("POST /ama/stop", s.amaStop)
+	app.HandleFunc("POST /ama/clear", s.amaClear)
+	app.HandleFunc("POST /ama/copy", s.amaCopy)
+	app.HandleFunc("POST /ama/resume", s.amaResume)
 	app.HandleFunc("GET /tidy", s.tidyPage)
 	app.HandleFunc("POST /tidy/scan", s.tidyScan)
 	app.HandleFunc("GET /tidy/compact", s.tidyCompactPage)

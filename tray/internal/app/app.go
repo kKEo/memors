@@ -90,7 +90,8 @@ type Pages interface {
 // Window keys of memors-tray's own pages; servers' windows use their URL.
 const (
 	settingsWindow = "tray:settings"
-	askWindow      = "tray:ask:"  // + the server key: one window per server
+	askWindow      = "tray:ask:" // + the server key: one window per server
+	amaWindow      = "tray:ama"
 	tidyWindow     = "tray:tidy:" // + the server key: one window per server
 	setupWindow    = "tray:setup"
 	connectWindow  = "tray:connect"
@@ -556,6 +557,8 @@ func (a *App) handle(ctx context.Context, act menu.Action) {
 		if hasView && v.URL != "" && !v.MTLS {
 			a.openPage(askWindow+v.Key, "Ask "+v.KB, "/ask?"+url.Values{"server": {v.Key}}.Encode())
 		}
+	case menu.AMA:
+		a.openPage(amaWindow, "Ask Me Anything", "/ama")
 	case menu.TidyKB:
 		if hasView && v.URL != "" {
 			a.openPage(tidyWindow+v.Key, "Tidy "+v.KB, "/tidy?"+url.Values{"server": {v.Key}}.Encode())
@@ -795,6 +798,18 @@ func (a *App) Connection(key string) (menu.ServerView, bool) {
 	defer a.rowsMu.Unlock()
 	v, ok := a.rows[key]
 	return v, ok
+}
+
+// Servers are the server rows as of the last rescan, in no order. Safe to
+// call from any goroutine: the Ask Me Anything window lists them.
+func (a *App) Servers() []menu.ServerView {
+	a.rowsMu.Lock()
+	defer a.rowsMu.Unlock()
+	out := make([]menu.ServerView, 0, len(a.rows))
+	for _, v := range a.rows {
+		out = append(out, v)
+	}
+	return out
 }
 
 // openPage shows one of memors-tray's own pages in its window.

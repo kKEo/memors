@@ -1,7 +1,7 @@
 {{define "asklog.html"}}{{template "head" .}}{{with .Data}}
-{{if .Back}}<p class="links"><a href="/ask?server={{.Back}}">‹ Back to Ask</a></p>{{end}}
+{{if .Back}}<p class="links"><a href="/ask?server={{.Back}}">‹ Back to Ask</a></p>{{else if .FromAMA}}<p class="links"><a href="/ama">‹ Back to Ask Me Anything</a></p>{{end}}
 <h1>Ask history</h1>
-<p class="lede">Every question asked with <b>Ask the Knowledge Base…</b>, its answer and what it cost. Kept on this Mac only, in <code>{{tilde .Path}}</code>.</p>
+<p class="lede">Every question asked with <b>Ask the Knowledge Base…</b> or <b>Ask Me Anything…</b>, its answer and what it cost. Kept on this Mac only, in <code>{{tilde .Path}}</code>.</p>
 {{- if .Cleared}}<div class="banner ok">The history was cleared.</div>{{end}}
 {{- if .Err}}<div class="banner err">The history could not be read: {{.Err}}</div>{{end}}
 {{- if .Confirm}}
@@ -12,8 +12,8 @@
 
 {{- if .Total}}
 <form method="get" action="/ask/log" class="filter">
-{{- if .Back}}<input type="hidden" name="server" value="{{.Back}}">{{end}}
-<label>Knowledge base <select name="kb"><option value=""{{if not .KB}} selected{{end}}>All</option>{{range .KBs}}<option value="{{.}}"{{if eq . $.Data.KB}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+{{- if .Back}}<input type="hidden" name="server" value="{{.Back}}">{{else if .FromAMA}}<input type="hidden" name="from" value="ama">{{end}}
+<label>Knowledge base <select name="kb"><option value=""{{if not .KB}} selected{{end}}>All</option>{{if .AMA}}<option value="*ama"{{if eq .KB "*ama"}} selected{{end}}>Ask Me Anything</option>{{end}}{{range .KBs}}<option value="{{.}}"{{if eq . $.Data.KB}} selected{{end}}>{{.}}</option>{{end}}</select></label>
 <input type="text" name="q" value="{{.Q}}" placeholder="Words in the question or the answer" aria-label="Words in the question or the answer">
 <button>Show</button>
 {{- if .Narrowed}}<a href="/ask/log{{if .Back}}?server={{.Back}}{{end}}">Show all</a>{{end}}

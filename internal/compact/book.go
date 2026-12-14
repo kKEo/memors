@@ -314,10 +314,9 @@ func (b *budget) take(text string) bool {
 func topicPayload(ctx context.Context, store *kb.Store, ns string, c kb.OutlineChapter, chunks map[string][]kb.ChunkText) (*TopicPayload, error) {
 	p := &TopicPayload{Namespace: ns, Chapter: ChapterRef{ID: c.ID, Title: c.Title, Scope: c.Scope}, PageID: c.PageID,
 		Members: []TopicMember{}, MustCover: []string{}, Guide: topicGuide}
-	switch {
-	case c.PageID == "":
+	if c.PageID == "" {
 		p.Reason = fmt.Sprintf("chapter %q has no page", c.Title)
-	default:
+	} else {
 		p.Reason = fmt.Sprintf("the page of chapter %q is stale", c.Title)
 		if prev, err := store.ReadPage(ctx, c.PageID); err == nil {
 			p.Previous = prev.Content

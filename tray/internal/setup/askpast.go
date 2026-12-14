@@ -40,6 +40,11 @@ type pastWriteup struct {
 
 // past lists kb's conversations for the pane; current is the window's.
 func (s *Server) past(kb, current string, now time.Time) []pastConv {
+	return s.pastWhere(func(c asklog.Conversation) bool { return c.KB == kb && !c.Entries[0].AMA }, current, now)
+}
+
+// pastWhere lists the conversations mine says belong in the pane.
+func (s *Server) pastWhere(mine func(asklog.Conversation) bool, current string, now time.Time) []pastConv {
 	entries, err := s.asklog.Entries()
 	if err != nil {
 		s.d.Logf("ask history: %v", err)
@@ -47,7 +52,7 @@ func (s *Server) past(kb, current string, now time.Time) []pastConv {
 	}
 	var out []pastConv
 	for _, c := range asklog.Conversations(entries) {
-		if c.KB != kb {
+		if !mine(c) {
 			continue
 		}
 		p := pastConv{ID: c.ID, When: pastWhen(c.Last(), now), Current: c.ID == current}
@@ -173,6 +178,12 @@ func (s *Server) askResume(w http.ResponseWriter, r *http.Request) {
 // exchangeOf is an exchange as the record keeps it, shown in server's
 // window.
 func exchangeOf(server string, e asklog.Entry) exchange {
+	return exchangeWith(e, func(uri string) string { return memoLink(server, uri) }, false)
+}
+
+// exchangeWith is an exchange as the record keeps it, each memory it cites
+// linked as href says, and with web, the web pages it links to listed too.
+func exchangeWith(e asklog.Entry, href func(uri string) string, web bool) exchange {
 	ex := exchange{Exchange: ask.Exchange{Question: e.Question}, ID: e.ID, Err: e.Error, Turns: e.Turns,
 		Took: (time.Duration(e.DurationMS) * time.Millisecond).Round(time.Second).String()}
 	ex.Carried = e.Kind == asklog.KindCarried
@@ -192,9 +203,9 @@ func exchangeOf(server string, e asklog.Entry) exchange {
 		ex.Cost = money(*e.CostUSD)
 	}
 	for _, st := range e.Steps {
-		ex.Steps = append(ex.Steps, step{Tool: st.Tool, Detail: st.Detail})
+		ex.Steps = append(ex.Steps, step{Tool: st.Tool, Detail: st.Detail, Where: st.Source})
 	}
-	fill(&ex, server, e.Answer, e.Titles)
+	fillWith(&ex, e.Answer, e.Titles, href, web)
 	return ex
 }
 

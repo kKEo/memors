@@ -227,6 +227,41 @@ For an LLM gateway, leave `ask.auth` out and put `ANTHROPIC_BASE_URL` and
 }
 ```
 
+## Ask Me Anything
+
+**Ask Me Anything…**, in the menu below **Servers ▸**, opens one window for the whole tray. It
+takes any question and sends it where you choose. Under the question box you pick any of the
+running servers' knowledge bases, and **The web**. If you pick nothing, the model answers from
+what it knows. A new conversation picks every running knowledge base and leaves the web out.
+After that, the window remembers the last pick, and **Ask again** goes to the sources the
+question first went to.
+
+Claude Code runs as it does for Ask, with the same sign-in, model and limits (the `ask` keys),
+and the same fixed flags, with these differences:
+
+- Each knowledge base picked is attached as its own MCP server (`kb1`, `kb2`, …), and only its
+  read-only tools are allowed: `search`, `read`, `explore` and `status`. The others (`ingest`,
+  `remember`, `forget`, `promote`, `compact`, `submit`) are denied by name. Ask Me Anything
+  never changes a knowledge base. A server that asks for a client certificate (mTLS) is not
+  offered.
+- **The web** turns on Claude Code's built-in `WebSearch` and `WebFetch` (`--tools
+  "WebSearch,WebFetch"`), and nothing else. Without it, `--tools ""` holds as for Ask. Web
+  search is billed as Anthropic bills it, on top of tokens. It may not be available when
+  Claude Code signs in through Bedrock, Vertex AI or Foundry. The window then marks **The web**
+  with ⚠, and a failed question says to untick it or change the sign-in.
+- The system prompt names each knowledge base and asks for `memo://` addresses for what comes
+  from a knowledge base and links for what comes from the web. With nothing picked, it asks
+  the model to say when it is unsure or may be out of date.
+
+The same `memo://` address can exist in two knowledge bases. Each cited address therefore
+links to the server whose tool returned it, and its page opens in that server's window. Web
+pages the answer links to are listed under **Sources** and open in the browser.
+
+Questions go into the same Ask history, marked `"ama": true`, with no `server` or `kb`.
+`sources` names the knowledge bases and `web`, `origins` maps each address to the server it
+came from, and each step's `source` says where the lookup went. The history's
+**Knowledge base** filter has an **Ask Me Anything** entry.
+
 ## Tidy: two channels
 
 **Tidy Up the Knowledge Base…** reaches the knowledge base through two channels, and never
@@ -325,7 +360,7 @@ useless once it is used.
 | Path | Contents |
 |---|---|
 | `$MEMORS_HOME/tray.json` | Settings (above) |
-| `$MEMORS_HOME/ask-log.jsonl` | The Ask history (0600): one JSON object per question asked with **Ask the Knowledge Base…** (see Ask history above) |
+| `$MEMORS_HOME/ask-log.jsonl` | The Ask history (0600): one JSON object per question asked with **Ask the Knowledge Base…** or **Ask Me Anything…** (see Ask history above) |
 | `$MEMORS_HOME/tidy/<kb>.json` | The files **Tidy Up the Knowledge Base…** stored from the user's folders, and how far Claude has read them (see Tidy above) |
 | `$MEMORS_HOME/tray.lock` | Held while MemoRS Tray runs; a second copy refuses to start |
 | `$MEMORS_HOME/logs/tray.log` | MemoRS Tray's own log (login codes are redacted) |

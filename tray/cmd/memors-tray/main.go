@@ -112,6 +112,7 @@ func run() int {
 		Job:        asker.Job,
 		Ask:        asker.Ask,
 		Summarize:  asker.Summarize,
+		AskAny:     asker.AskAny,
 		FindClaude: ask.Binary,
 		OpenMemo: func(server, path string) {
 			if a != nil {
@@ -149,6 +150,12 @@ func run() int {
 				return menu.ServerView{}, false
 			}
 			return a.Connection(server)
+		},
+		Servers: func() []menu.ServerView {
+			if a == nil {
+				return nil
+			}
+			return a.Servers()
 		},
 	})
 	if err != nil {
