@@ -13,7 +13,7 @@ make tray-test        # cd tray && go vet ./... && go test ./... -race -count=1
 |---|---|
 | `app` | Agents appearing and leaving, unreachable servers, start/stop/restart, autostart, shutdown, a bad config shown to the user, first-run behaviour, the update check and its menu, relaunch after an update |
 | `supervisor` | Starting and stopping the server, crashes, killing a stubborn process, the child's environment, log rotation, stopping a server the tray did not start |
-| `setup` | The setup wizard (install, knowledge base, failure paths), settings (tabs, save, refuse bad input, conflicts), the Ask page (the model by the question box, the Summarize popup and both forms of write-up, the conversations pane and resuming), the Ask history page (totals, selection, pages, clearing, the run details of each question), access control, connect pages for each client, the updates page, the Tidy window (the overview and its guards, a compaction run to its end and each way it stops, decisions and promotions with forged input, storing folders and reading them, files that are gone, the Tidy tab and its folder chooser) |
+| `setup` | The setup wizard (install, knowledge base, failure paths), settings (tabs, save, refuse bad input, conflicts), the Ask page (the model by the question box, the Summarize popup and both forms of write-up, the conversations pane and resuming), the Ask history page (totals, selection, pages, clearing, the run details of each question), the Ask Me Anything window (the source picker and its memory, the sources each question goes to, citations linked to the server they came from and web sources, Ask again with the first pick, stopping, errors that say what to do, its conversations and its history), access control, connect pages for each client, the updates page, the Tidy window (the overview and its guards, a compaction run to its end and each way it stops, decisions and promotions with forged input, storing folders and reading them, files that are gone, the Tidy tab and its folder chooser) |
 | `installer` | Install, refusing bad downloads, release lookup errors, the tray's own install and app bundle |
 | `menu` | How each menu item renders, the open-work count on the Tidy item |
 | `kbcli` | The memors-mcp commands the Tidy window runs: their arguments, their environment, reading their JSON, a command that fails after printing, ingest lines as they arrive |
@@ -33,12 +33,12 @@ crashes and slow shutdowns can be scripted.
 |---|---|---|
 | `MEMORS_TRAY_E2E_BIN=<path to memors-mcp>` | `TestE2ERealServer`: the supervisor against a real built server. `TestE2ERealMemors` (kbcli): the Tidy window's commands against a real memors-mcp in a temporary home: storing a folder twice, an edited file, a contradiction decided, a fact promoted, a document forgotten. Both run with `MEMORS_MODEL=not-a-model` so nothing downloads | No |
 | `MEMORS_TRAY_LIVE_GITHUB=1` | `TestLiveGitHub` (installer) and `TestLiveWizard` (setup): download the real latest release | Yes |
-| `MEMORS_TRAY_LIVE_CLAUDE=1` with `MEMORS_TRAY_E2E_BIN` | `TestLiveJobTools` (ask): the real Claude Code gets only the tools a job names, and a tool it was not given never reaches the server. `TestLiveTidy` (setup): the Tidy window end to end against a real server: store a folder, have Claude read it, then compact. `MEMORS_TRAY_LIVE_MODEL` names the model. They spend real money: a few cents with `haiku` | Yes, and your Claude Code sign-in |
+| `MEMORS_TRAY_LIVE_CLAUDE=1` with `MEMORS_TRAY_E2E_BIN` | `TestLiveJobTools` (ask): the real Claude Code gets only the tools a job names, and a tool it was not given never reaches the server. `TestLiveAskAny` (ask): a question to two real servers and the web calls each of them, and the knowledge bases offer no tool that writes. With no sources, Claude Code has no tools. `MEMORS_TRAY_LIVE_WEB=0` leaves the web out, for a sign-in without web search. `TestLiveTidy` (setup): the Tidy window end to end against a real server: store a folder, have Claude read it, then compact. `MEMORS_TRAY_LIVE_MODEL` names the model. They spend real money: a few cents with `haiku` | Yes, and your Claude Code sign-in |
 
 ```bash
 make build && cd tray && MEMORS_TRAY_E2E_BIN="$PWD/../memors-mcp" go test ./internal/supervisor/ ./internal/kbcli/ -run E2E -count=1 -v
 make build && cd tray && MEMORS_TRAY_LIVE_CLAUDE=1 MEMORS_TRAY_LIVE_MODEL=haiku MEMORS_TRAY_E2E_BIN="$PWD/../memors-mcp" \
-  go test ./internal/ask/ ./internal/setup/ -run 'TestLiveJobTools|TestLiveTidy' -count=1 -v -timeout 25m
+  go test ./internal/ask/ ./internal/setup/ -run 'TestLiveJobTools|TestLiveAskAny|TestLiveTidy' -count=1 -v -timeout 25m
 ```
 
 CI runs the end-to-end tests on every pull request. The live GitHub and Claude tests are for a
@@ -147,6 +147,32 @@ The conversations pane, in an Ask window with Claude Code installed:
 5. While a question is being answered, every button in the pane is greyed out.
 6. Narrow the window below 720 points: the pane goes, the conversation takes the width.
 7. A conversation with another knowledge base, asked from that server's window, is not listed.
+
+The Ask Me Anything window, with two running servers (for example `work` and `home`, each
+with a few documents) and Claude Code installed:
+
+1. The menu has **Ask Me Anything…** under the servers, with or without a server running.
+   The window offers a chip for each running knowledge base, all ticked, and **The web**, not
+   ticked. A stopped server, or one that asks for a client certificate, has no chip.
+2. Untick everything: *Nothing picked: the model answers alone* shows. Ask a question. It is
+   answered with no lookups, and *From the model alone* sits under it.
+3. Tick `work` and `home` and ask about something both hold. The lookups read *Searching work
+   for …* and *Searching home for …*. Each memory under **Sources** opens in its own server's
+   window, also when the two knowledge bases use the same address.
+4. Tick **The web** and ask about this week's news. The lookups read *Searching the web for …*
+   and *Reading https://…*. The pages are listed under **Sources** and open in the browser.
+5. Change the pick, then **Ask again** on the last answer: it goes to the sources it first
+   went to. The chips keep the new pick.
+6. **Stop** while it works: *Stopped before the answer was finished*. **Summarize…**,
+   **Regenerate…**, **Copy answer** and **New conversation** work as in the Ask window. The
+   pane lists only this window's conversations, and clicking one brings it back with its pick.
+7. **History…** opens the Ask history with **‹ Back to Ask Me Anything**. The **Ask Me
+   Anything** filter shows these questions only, each with a **Sources** line in its details.
+   An Ask window's pane does not list them.
+8. In **Settings…** › **Ask**, choose Bedrock (or Vertex AI): **The web** gets a ⚠ whose tooltip
+   says web search may not be available. A question to the web that fails says to untick it
+   or change the sign-in, and then gives Claude Code's message.
+9. Stop a picked server and ask: it no longer has a chip, and the question goes to the others.
 
 The Tidy window, with a running server whose knowledge base has a few documents, and Claude
 Code installed. Use a scratch `MEMORS_HOME`: a run spends tokens and changes the knowledge
