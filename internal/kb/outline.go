@@ -75,36 +75,25 @@ func readOutline(ctx context.Context, q queryer, ns string) (*Outline, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		c := OutlineChapter{Members: []OutlineMember{}}
 		var stale int
 		if err := rows.Scan(&c.ID, &c.Title, &c.Scope, &c.Trust, &c.Actor, &c.PageID, &stale); err != nil {
-			rows.Close()
 			return nil, err
 		}
 		c.PageStale = stale == 1
 		o.Chapters = append(o.Chapters, c)
 	}
-	rows.Close()
 	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
 		return nil, err
 	}
 	for i := range o.Chapters {
 		c := &o.Chapters[i]
-		mrows, err := q.QueryContext(ctx, `SELECT kind, ref_id FROM outline_members WHERE chapter_id = ? ORDER BY position, kind, ref_id`, c.ID)
-		if err != nil {
-			return nil, err
-		}
-		for mrows.Next() {
-			var m OutlineMember
-			if err := mrows.Scan(&m.Kind, &m.ID); err != nil {
-				mrows.Close()
-				return nil, err
-			}
-			c.Members = append(c.Members, m)
-		}
-		mrows.Close()
-		if err := mrows.Err(); err != nil {
+		if err := readOutlineMembers(ctx, q, c); err != nil {
 			return nil, err
 		}
 		for j := range c.Members {
@@ -114,6 +103,23 @@ func readOutline(ctx context.Context, q queryer, ns string) (*Outline, error) {
 		}
 	}
 	return o, nil
+}
+
+// readOutlineMembers loads a chapter's members, in order.
+func readOutlineMembers(ctx context.Context, q queryer, c *OutlineChapter) error {
+	rows, err := q.QueryContext(ctx, `SELECT kind, ref_id FROM outline_members WHERE chapter_id = ? ORDER BY position, kind, ref_id`, c.ID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var m OutlineMember
+		if err := rows.Scan(&m.Kind, &m.ID); err != nil {
+			return err
+		}
+		c.Members = append(c.Members, m)
+	}
+	return rows.Err()
 }
 
 // fillMember loads what a member points at.
