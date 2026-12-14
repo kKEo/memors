@@ -38,6 +38,7 @@ const (
 	AddServer    // the Settings form that adds a server for a new knowledge base
 	AskKB        // the window that asks a running server's knowledge base a question
 	TidyKB       // the window that tidies a running server's knowledge base
+	AMA          // the Ask Me Anything window: a question to any knowledge bases, the web or the model alone
 )
 
 // Action is a click: what to do, to which server or knowledge base.
@@ -144,7 +145,8 @@ func Build(in Input) []Item {
 	if len(servers) == 0 {
 		items = append(items, Item{Key: "none", Title: "No memors-mcp servers running", Disabled: true})
 	}
-	items = append(items, sep("start"), startMenu(in, servers),
+	items = append(items, sep("ama"), Item{Key: "ama", Title: "Ask Me Anything…", Tooltip: "Ask any question, of your knowledge bases, the web or the model alone", Action: Action{Kind: AMA}},
+		sep("start"), startMenu(in, servers),
 		Item{Key: "settings", Title: "Settings…", Action: Action{Kind: OpenSettings}},
 		Item{Key: "setup", Title: "Install or Update memors-mcp…", Tooltip: in.Memors, Action: Action{Kind: OpenSetup}},
 		Item{Key: "updates", Title: "Check for Updates…", Action: Action{Kind: CheckUpdates}},

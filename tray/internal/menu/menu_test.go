@@ -38,6 +38,8 @@ func TestEmpty(t *testing.T) {
 	got := titles(Build(Input{Now: now, Memors: "memors-mcp v1 at /bin/memors-mcp", MemorsOK: true}), "")
 	want := `No memors-mcp servers running [off]
 ---
+Ask Me Anything…
+---
 Start Server
   > No knowledge bases yet (memors-mcp ingest creates one) [off]
   > ---
@@ -75,6 +77,8 @@ func TestServerWithAgents(t *testing.T) {
     ● claude-code 2.1.4 — 14 calls · last 3s ago
     ● cursor 1.2 — search (3s)
     ● new — connected, no calls yet
+---
+Ask Me Anything…
 ---
 Start Server
   > default
