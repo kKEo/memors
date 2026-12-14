@@ -2,6 +2,7 @@ package asklog
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -125,5 +126,25 @@ func TestTidyRoundsAreNoConversation(t *testing.T) {
 	}
 	if !entries[1].Tidy() || !entries[2].Tidy() || entries[0].Tidy() {
 		t.Error("Tidy() misjudges an entry")
+	}
+}
+
+// An Ask Me Anything question keeps its sources, where each address came
+// from and where each lookup went.
+func TestLogKeepsAMA(t *testing.T) {
+	l := Open(t.TempDir())
+	e := Entry{Time: time.Now(), AMA: true, Question: "q", Outcome: Answered, Sources: []string{"work", "web"},
+		Origins: map[string]string{"memo://doc/1": "http://127.0.0.1:8765"},
+		Steps:   []Step{{Tool: "search", Detail: "ttl", Source: "work"}, {Tool: "WebSearch", Detail: "ttl", Source: "web"}}}
+	if err := l.Append(e); err != nil {
+		t.Fatal(err)
+	}
+	got, err := l.Entries()
+	if err != nil || len(got) != 1 {
+		t.Fatalf("entries = %+v, %v", got, err)
+	}
+	g := got[0]
+	if !g.AMA || !slices.Equal(g.Sources, e.Sources) || g.Origins["memo://doc/1"] != "http://127.0.0.1:8765" || !slices.Equal(g.Steps, e.Steps) {
+		t.Errorf("entry = %+v", g)
 	}
 }
