@@ -334,11 +334,7 @@ func (s *Server) amaPage(w http.ResponseWriter, r *http.Request) {
 	pick := c.pick
 	current := c.id
 	s.mu.Unlock()
-	if pick == nil { // a new conversation asks every knowledge base
-		for i := range d.KBs {
-			d.KBs[i].Checked = true
-		}
-	} else {
+	if pick != nil { // a new conversation picks nothing: the model answers alone
 		for i := range d.KBs {
 			d.KBs[i].Checked = slices.Contains(pick.Keys, d.KBs[i].Key)
 		}
@@ -454,18 +450,10 @@ func (s *Server) amaStop(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/ama", http.StatusSeeOther)
 }
 
-// amaClear begins a new conversation; the pick stays.
+// amaClear begins a new conversation, which, as every new one, picks
+// nothing: the model answers alone until sources are ticked.
 func (s *Server) amaClear(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	var pick *amaPick
-	if c := s.asks[amaKey]; c != nil {
-		pick = c.pick
-	}
-	s.mu.Unlock()
 	s.clearConv(amaKey)
-	s.mu.Lock()
-	s.conv(amaKey).pick = pick
-	s.mu.Unlock()
 	http.Redirect(w, r, "/ama", http.StatusSeeOther)
 }
 

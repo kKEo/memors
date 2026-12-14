@@ -100,9 +100,9 @@ func amaHarness(t *testing.T) (*harness, *fakeAny) {
 func TestAMAPicksSources(t *testing.T) {
 	h, f := amaHarness(t)
 	body := h.enter("/ama")
-	// A new conversation offers the running knowledge bases, all picked,
+	// A new conversation offers the running knowledge bases, none picked,
 	// and the web, not picked; a stopped server is not offered.
-	lacks(t, "empty page", body, "Ask me anything", `name="kb" value="`+connectServer+`" checked> work`, `name="kb" value="`+otherServer+`" checked> home`,
+	lacks(t, "empty page", body, "Ask me anything", `name="kb" value="`+connectServer+`"> work`, `name="kb" value="`+otherServer+`"> home`,
 		`name="web" value="1"> The web`, "Nothing picked: the model answers alone.", `name="starter" value="What do my knowledge bases hold, in a few lines each?"`)
 	if strings.Contains(body, "kb:old") || strings.Contains(body, "<script") {
 		t.Errorf("empty page:\n%s", body)
@@ -171,11 +171,11 @@ func TestAMARetryAndRecord(t *testing.T) {
 		t.Errorf("the Ask pane lists an AMA conversation:\n%s", body)
 	}
 
-	// A new conversation keeps the pick; resuming the old one brings back
-	// its answers, linked to where they came from, and its pick.
+	// A new conversation picks nothing again; resuming the old one brings
+	// back its answers, linked to where they came from, and its pick.
 	h.post("/ama/clear", nil)
 	body = h.enter("/ama")
-	if strings.Contains(body, `class="q"`) {
+	if strings.Contains(body, `class="q"`) || strings.Contains(body, "checked") {
 		t.Errorf("cleared page:\n%s", body)
 	}
 	h.post("/ama/resume", url.Values{"conversation": {e.Conversation}})

@@ -593,6 +593,7 @@ func runExport(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	fs := flag.NewFlagSet("export", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	md := fs.String("md", "", "directory to write markdown files into")
+	bundle := fs.String("bundle", "", "file to write one namespace into, with nothing lost (needs --ns)")
 	ns := fs.String("ns", "", "only this namespace")
 	index := fs.Bool("index", false, "print a compact index for AGENTS.md/CLAUDE.md instead of writing files")
 	library := fs.String("library", "", "with --index: only this library, as name or name@version")
@@ -600,8 +601,11 @@ func runExport(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	if _, err := parseInterspersed(fs, args); err != nil {
 		return err
 	}
-	if *md == "" && !*index {
-		return errors.New("usage: memors-mcp export --md <dir> [--ns <name>] | export --index [--ns <name>] [--library x@v] [--max-bytes 8192]")
+	if *md == "" && !*index && *bundle == "" {
+		return errors.New("usage: memors-mcp export --md <dir> [--ns <name>] | export --bundle <file> --ns <name> | export --index [--ns <name>] [--library x@v] [--max-bytes 8192]")
+	}
+	if *bundle != "" && *ns == "" {
+		return errors.New("export --bundle needs --ns <name>: a bundle holds one namespace (`memors-mcp ls` shows them)")
 	}
 	store, closeFn, err := openStore(ctx, stderr, kb.Options{ReadOnly: true}, nil)
 	if err != nil {
@@ -618,12 +622,106 @@ func runExport(ctx context.Context, args []string, stdout, stderr io.Writer) err
 		_, err = io.WriteString(stdout, text)
 		return err
 	}
+	if *bundle != "" {
+		return exportBundle(ctx, store, *bundle, *ns, stdout)
+	}
 	res, err := store.Export(ctx, *md, kb.ExportOptions{Namespace: *ns})
 	if err != nil {
 		return err
 	}
 	fmt.Fprintf(stdout, "wrote %d file(s) in %d namespace(s) to %s\n", res.Files, len(res.Namespaces), *md)
 	return nil
+}
+
+// exportBundle writes the bundle to a temporary file next to path and
+// renames it into place, so a failed export never leaves half a file.
+func exportBundle(ctx context.Context, store *kb.Store, path, ns string, stdout io.Writer) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+	if err != nil {
+		return fmt.Errorf("cannot write the bundle next to %s: %w", path, err)
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	// CreateTemp makes the file 0600: the bundle holds everything the
+	// namespace holds.
+	st, err := store.ExportBundle(ctx, tmp, ns)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if errors.Is(err, kb.ErrNamespaceNotFound) {
+		return fmt.Errorf("%w; `memors-mcp ls` shows the namespaces that hold documents", err)
+	}
+	if err != nil {
+		return err
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		return err
+	}
+	fmt.Fprintf(stdout, "wrote namespace %q to %s (%s)\n", ns, path, bundleCounts(st))
+	return nil
+}
+
+// bundleCounts sums up a bundle in a few words.
+func bundleCounts(st *kb.BundleStats) string {
+	return fmt.Sprintf("%d sources, %d documents, %d facts, %d entities, %d relations, %d pages, %d chapters",
+		st.Count("sources"), st.Count("documents"), st.Count("facts"), st.Count("entities"), st.Count("edges"), st.Count("pages"), st.Count("outline_chapters"))
+}
+
+func runImport(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("import", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	as := fs.String("as", "", "import under this namespace instead of the bundle's own")
+	merge := fs.Bool("merge", false, "add what is missing to a namespace that exists; records already there are kept")
+	embed := fs.Bool("embed", true, "embed now (false: queue the vectors for later)")
+	positional, err := parseInterspersed(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(positional) != 1 {
+		return errors.New("usage: memors-mcp import <file> [--as <name> | --merge] [--embed=false]")
+	}
+	f, err := os.Open(positional[0])
+	if err != nil {
+		return fmt.Errorf("cannot read the bundle: %w", err)
+	}
+	defer f.Close()
+	embedder, cleanup := loadEmbedder(ctx, *embed, stderr)
+	defer cleanup()
+	store, closeFn, err := openStore(ctx, stderr, kb.Options{}, embedder)
+	if err != nil {
+		return err
+	}
+	defer closeFn()
+	st, err := store.ImportBundle(ctx, f, kb.ImportOptions{As: *as, Merge: *merge, Actor: "cli", Channel: kb.ChannelCLI})
+	switch {
+	case errors.Is(err, kb.ErrNamespaceExists):
+		return fmt.Errorf("%w; use --as <new-name> to import it beside the one there, or --merge to add what is missing", err)
+	case errors.Is(err, kb.ErrBundleInvalid):
+		return fmt.Errorf("%s is not a bundle this command can load (%w); make one with `memors-mcp export --bundle <file> --ns <name>`", positional[0], err)
+	case err != nil && st == nil:
+		return err
+	}
+	fmt.Fprintf(stdout, "imported namespace %q (%s)\n", st.Namespace, bundleCounts(st))
+	if n := sumCounts(st.Skipped); n > 0 {
+		fmt.Fprintf(stdout, "kept %d record(s) that were already there\n", n)
+	}
+	if st.Remapped {
+		fmt.Fprintln(stdout, "the records were already in this knowledge base, so the copies got new ids and their memo:// links were rewritten")
+	}
+	if err != nil {
+		return fmt.Errorf("imported, but embedding failed: %w; run `memors-mcp backfill`", err)
+	}
+	if st.Pending > 0 {
+		fmt.Fprintf(stdout, "%d passage(s) wait for vectors: search by meaning finds them after `memors-mcp backfill` (or the next serve)\n", st.Pending)
+	}
+	return nil
+}
+
+func sumCounts(m map[string]int) int {
+	n := 0
+	for _, v := range m {
+		n += v
+	}
+	return n
 }
 
 func runBackfill(ctx context.Context, stdout, stderr io.Writer) error {

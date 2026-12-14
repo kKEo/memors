@@ -83,6 +83,39 @@ Pages gain two front-matter fields: `chapter` (the chapter an entity page belong
 `built_from_pages` (the pages a chapter or overview page was written from). A namespace
 without an outline is laid out as before.
 
+## A namespace bundle
+
+The markdown export leaves out facts, history and the graph. To move or copy one namespace
+with nothing lost, write it as a bundle:
+
+```bash
+memors-mcp export --bundle ./handbook.memors.jsonl.gz --ns handbook
+MEMORS_KB=other memors-mcp import ./handbook.memors.jsonl.gz
+```
+
+A bundle holds the namespace's sources with every revision (deleted and superseded ones too),
+passages, facts with their history and evidence, entities and aliases, relations, the outline,
+pages and what they were built from, and the registered experts. It does not hold vectors,
+which belong to a model and are rebuilt on import, or the logs, jobs and audit. The file is
+gzip'd JSON Lines, so `zcat ./handbook.memors.jsonl.gz | head -3` shows what is in it. It is
+written with mode `0600`, because it holds everything the namespace holds.
+
+Records keep their ids, so `memo://` addresses still resolve in the other knowledge base.
+Passage ids are numbers that each knowledge base assigns. The import gives the passages new
+numbers and rewrites the `memo://chunk/<n>` addresses in pages, facts and documents to match.
+
+`import` refuses a namespace that already exists, and says what to do instead:
+
+| Flag | Effect |
+|---|---|
+| `--as <name>` | Import under another name. If the records are already in this knowledge base (a copy of a namespace beside itself), they get new ids and their `memo://` links are rewritten |
+| `--merge` | Add what is missing to the namespace that exists. Records already there are kept as they are, and the command reports how many it kept |
+| `--embed=false` | Queue the vectors instead of making them now. Search by meaning finds the imported passages after `memors-mcp backfill`, or after the next `serve` |
+
+The import runs in one transaction: a file that is cut off, corrupt or not a bundle changes
+nothing. A bundle written by a newer memors-mcp is refused with a request to upgrade. An older
+bundle is accepted.
+
 ## An index for agents
 
 ```bash

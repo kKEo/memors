@@ -120,6 +120,8 @@ func Main(ctx context.Context, version string, args []string, stdout, stderr io.
 		err = runVerify(ctx, rest, stdout, stderr)
 	case "export":
 		err = runExport(ctx, rest, stdout, stderr)
+	case "import":
+		err = runImport(ctx, rest, stdout, stderr)
 	case "outline":
 		err = runOutline(ctx, rest, stdout, stderr)
 	case "backfill":
@@ -229,6 +231,8 @@ Usage:
   memors-mcp read <memo://...> [--history]   print a record with its provenance, or its revision chain
   memors-mcp ls [--ns --kind --since 2026-01-01 --json]   list live documents, newest first
   memors-mcp export --md <dir> [--ns <name>]              write markdown files with front matter
+  memors-mcp export --bundle <file> --ns <name>           write one namespace, with nothing lost, to a bundle file
+  memors-mcp import <file> [--as <name> | --merge]        load a namespace bundle written by export --bundle
   memors-mcp migrate                 bring an existing file to this binary's schema version
   memors-mcp verify [--repair]       check integrity (chunks, vectors, indexes)
   memors-mcp backfill                embed chunks whose vectors are pending

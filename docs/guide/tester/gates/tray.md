@@ -152,10 +152,11 @@ The Ask Me Anything window, with two running servers (for example `work` and `ho
 with a few documents) and Claude Code installed:
 
 1. The menu has **Ask Me Anything…** below **Servers ▸**, with or without a server running.
-   The window offers a chip for each running knowledge base, all ticked, and **The web**, not
-   ticked. A stopped server, or one that asks for a client certificate, has no chip.
-2. Untick everything: *Nothing picked: the model answers alone* shows. Ask a question. It is
-   answered with no lookups, and *From the model alone* sits under it.
+   The window offers a chip for each running knowledge base and **The web**, none ticked. A
+   stopped server, or one that asks for a client certificate, has no chip.
+2. *Nothing picked: the model answers alone* shows. Ask a question. It is answered with no
+   lookups, and *From the model alone* sits under it. **New conversation** unticks everything
+   again.
 3. Tick `work` and `home` and ask about something both hold. The lookups read *Searching work
    for …* and *Searching home for …*. Each memory under **Sources** opens in its own server's
    window, also when the two knowledge bases use the same address.
