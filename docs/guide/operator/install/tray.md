@@ -229,7 +229,7 @@ For an LLM gateway, leave `ask.auth` out and put `ANTHROPIC_BASE_URL` and
 
 ## Ask Me Anything
 
-**Ask Me Anything…**, in the menu under the servers, opens one window for the whole tray. It
+**Ask Me Anything…**, in the menu below **Servers ▸**, opens one window for the whole tray. It
 takes any question and sends it where you choose. Under the question box you pick any of the
 running servers' knowledge bases, and **The web**. If you pick nothing, the model answers from
 what it knows. A new conversation picks every running knowledge base and leaves the web out.

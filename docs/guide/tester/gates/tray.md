@@ -151,7 +151,7 @@ The conversations pane, in an Ask window with Claude Code installed:
 The Ask Me Anything window, with two running servers (for example `work` and `home`, each
 with a few documents) and Claude Code installed:
 
-1. The menu has **Ask Me Anything…** under the servers, with or without a server running.
+1. The menu has **Ask Me Anything…** below **Servers ▸**, with or without a server running.
    The window offers a chip for each running knowledge base, all ticked, and **The web**, not
    ticked. A stopped server, or one that asks for a client certificate, has no chip.
 2. Untick everything: *Nothing picked: the model answers alone* shows. Ask a question. It is

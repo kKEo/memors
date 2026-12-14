@@ -138,17 +138,10 @@ func Build(in Input) []Item {
 		}
 		return strings.Compare(a.Key, b.Key)
 	})
-	for _, s := range servers {
-		items = append(items, header(s, in))
-		items = append(items, agents(in.Now, s)...)
-	}
-	if len(servers) == 0 {
-		items = append(items, Item{Key: "none", Title: "No memors-mcp servers running", Disabled: true})
-	}
-	items = append(items, sep("ama"), Item{Key: "ama", Title: "Ask Me Anything…", Tooltip: "Ask any question, of your knowledge bases, the web or the model alone", Action: Action{Kind: AMA}},
-		sep("start"), startMenu(in, servers),
+	items = append(items, serversMenu(in, servers),
+		sep("ama"), Item{Key: "ama", Title: "Ask Me Anything…", Tooltip: "Ask any question, of your knowledge bases, the web or the model alone", Action: Action{Kind: AMA}},
+		sep("settings"),
 		Item{Key: "settings", Title: "Settings…", Action: Action{Kind: OpenSettings}},
-		Item{Key: "setup", Title: "Install or Update memors-mcp…", Tooltip: in.Memors, Action: Action{Kind: OpenSetup}},
 		Item{Key: "updates", Title: "Check for Updates…", Action: Action{Kind: CheckUpdates}},
 		sep("quit"))
 	quit := "Quit MemoRS Tray"
@@ -301,6 +294,31 @@ func activity(now time.Time, ss live.Session, calls []live.Call) (bool, *live.Ca
 		}
 	}
 	return ss.Stream || now.Sub(ss.LastSeen) < activeWindow, nil
+}
+
+// serversMenu is the Servers item: each server with its agents, then
+// starting one, then installing memors-mcp. Its title counts the servers
+// that are up, so that the menu bar shows it without opening the item.
+func serversMenu(in Input, servers []ServerView) Item {
+	var children []Item
+	up := 0
+	for _, s := range servers {
+		children = append(children, header(s, in))
+		children = append(children, agents(in.Now, s)...)
+		if s.State.up() {
+			up++
+		}
+	}
+	if len(servers) == 0 {
+		children = append(children, Item{Key: "none", Title: "No memors-mcp servers running", Disabled: true})
+	}
+	children = append(children, sep("start"), startMenu(in, servers),
+		Item{Key: "setup", Title: "Install or Update memors-mcp…", Tooltip: in.Memors, Action: Action{Kind: OpenSetup}})
+	title := "Servers"
+	if up > 0 {
+		title = fmt.Sprintf("Servers (%d running)", up)
+	}
+	return Item{Key: "servers", Title: title, Children: children}
 }
 
 func startMenu(in Input, servers []ServerView) Item {

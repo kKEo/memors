@@ -36,16 +36,18 @@ func running(snap *live.Snapshot) ServerView {
 
 func TestEmpty(t *testing.T) {
 	got := titles(Build(Input{Now: now, Memors: "memors-mcp v1 at /bin/memors-mcp", MemorsOK: true}), "")
-	want := `No memors-mcp servers running [off]
+	want := `Servers
+  > No memors-mcp servers running [off]
+  > ---
+  > Start Server
+  >   > No knowledge bases yet (memors-mcp ingest creates one) [off]
+  >   > ---
+  >   > Add Server…
+  > Install or Update memors-mcp…
 ---
 Ask Me Anything…
 ---
-Start Server
-  > No knowledge bases yet (memors-mcp ingest creates one) [off]
-  > ---
-  > Add Server…
 Settings…
-Install or Update memors-mcp…
 Check for Updates…
 ---
 Quit MemoRS Tray
@@ -64,28 +66,30 @@ func TestServerWithAgents(t *testing.T) {
 	}, InFlight: []live.Call{{Tool: "search", SessionKey: "k2", Started: now.Add(-3 * time.Second)}}}
 	in := Input{Now: now, Servers: []ServerView{running(snap)}, KBs: []string{"crportal", "default"}, Memors: "m", MemorsOK: true, StopsOnQuit: 1}
 	got := titles(Build(in), "")
-	want := `crportal · 127.0.0.1:8765 · running
-  > Ask the Knowledge Base…
-  > Tidy Up the Knowledge Base…
-  > Open Stats Window
-  > Open in Browser
-  > Configure Your Agent…
+	want := `Servers (1 running)
+  > crportal · 127.0.0.1:8765 · running
+  >   > Ask the Knowledge Base…
+  >   > Tidy Up the Knowledge Base…
+  >   > Open Stats Window
+  >   > Open in Browser
+  >   > Configure Your Agent…
+  >   > ---
+  >   > Show Log
+  >   > Restart
+  >   > Stop
+  >     ● claude-code 2.1.4 — 14 calls · last 3s ago
+  >     ● cursor 1.2 — search (3s)
+  >     ● new — connected, no calls yet
   > ---
-  > Show Log
-  > Restart
-  > Stop
-    ● claude-code 2.1.4 — 14 calls · last 3s ago
-    ● cursor 1.2 — search (3s)
-    ● new — connected, no calls yet
+  > Start Server
+  >   > default
+  >   > ---
+  >   > Add Server…
+  > Install or Update memors-mcp…
 ---
 Ask Me Anything…
 ---
-Start Server
-  > default
-  > ---
-  > Add Server…
 Settings…
-Install or Update memors-mcp…
 Check for Updates…
 ---
 Quit MemoRS Tray (stops 1 server)
@@ -117,10 +121,11 @@ func TestStoppedCrashedAndProblems(t *testing.T) {
 	}
 	for _, want := range []string{
 		"⚠ tray.json: bad [off]",
-		"a · crashed (exit status 3)\n  > Start [off]\n  > Show Log\n",
-		"b · stopped\n  > Start [off]\n",
-		"c · box:9 · unreachable (token refused)\n  > Ask the Knowledge Base… [off]\n  > Tidy Up the Knowledge Base…\n  > Open Stats Window [off]\n  > Open in Browser\n",
-		"Start Server\n  > a [off]\n  > b [off]\n  > ---\n  > Add Server…\n",
+		// Every server, and starting one, sit under Servers.
+		"Servers (1 running)\n  > a · crashed (exit status 3)\n  >   > Start [off]\n  >   > Show Log\n",
+		"  > b · stopped\n  >   > Start [off]\n",
+		"  > c · box:9 · unreachable (token refused)\n  >   > Ask the Knowledge Base… [off]\n  >   > Tidy Up the Knowledge Base…\n  >   > Open Stats Window [off]\n  >   > Open in Browser\n",
+		"  > Start Server\n  >   > a [off]\n  >   > b [off]\n  >   > ---\n  >   > Add Server…\n  > Install or Update memors-mcp…\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("menu lacks %q:\n%s", want, got)
@@ -184,7 +189,8 @@ func TestUpdateItems(t *testing.T) {
 	want := `Update MemoRS Tray to v1.5.0…
 Update memors-mcp to 1.5.0…
 ---
-No memors-mcp servers running [off]
+Servers
+  > No memors-mcp servers running [off]
 `
 	if !strings.HasPrefix(got, want) {
 		t.Errorf("got\n%s\nwant prefix\n%s", got, want)
