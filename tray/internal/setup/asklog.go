@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kKEo/memors/tray/internal/ask"
 	"github.com/kKEo/memors/tray/internal/asklog"
 )
 
@@ -22,8 +23,14 @@ import (
 // logPageSize is how many questions one page of the history lists.
 const logPageSize = 25
 
+// amaFilter is the knowledge-base filter's value for the questions asked
+// in the Ask Me Anything window, which have no knowledge base of their own.
+const amaFilter = "*ama"
+
 type askLogData struct {
 	Back    string // the server whose Ask window led here, for the way back
+	FromAMA bool   // the Ask Me Anything window led here
+	AMA     bool   // the record holds Ask Me Anything questions
 	Path    string
 	KB, Q   string   // the selection
 	KBs     []string // the knowledge bases in the record
@@ -76,7 +83,7 @@ type fact struct{ Label, Value string }
 
 func (s *Server) askLogPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	d := askLogData{Back: s.backTo(q.Get("server")), Path: s.asklog.Path(), KB: q.Get("kb"), Q: strings.TrimSpace(q.Get("q")),
+	d := askLogData{Back: s.backTo(q.Get("server")), FromAMA: q.Get("from") == "ama", Path: s.asklog.Path(), KB: q.Get("kb"), Q: strings.TrimSpace(q.Get("q")),
 		Confirm: q.Get("clear") == "1", Cleared: q.Get("cleared") == "1"}
 	entries, err := s.asklog.Entries()
 	if err != nil {
@@ -88,15 +95,16 @@ func (s *Server) askLogPage(w http.ResponseWriter, r *http.Request) {
 		if e.KB != "" && !slices.Contains(d.KBs, e.KB) {
 			d.KBs = append(d.KBs, e.KB)
 		}
+		d.AMA = d.AMA || e.AMA
 	}
 	slices.Sort(d.KBs)
-	if d.KB != "" && !slices.Contains(d.KBs, d.KB) {
+	if d.KB != "" && d.KB != amaFilter && !slices.Contains(d.KBs, d.KB) {
 		d.KBs = append(d.KBs, d.KB) // keep the selection in the list
 	}
 	needle := strings.ToLower(d.Q)
 	var sel []asklog.Entry
 	for _, e := range entries {
-		if d.KB != "" && e.KB != d.KB {
+		if d.KB == amaFilter && !e.AMA || d.KB != "" && d.KB != amaFilter && e.KB != d.KB {
 			continue
 		}
 		if needle != "" && !strings.Contains(strings.ToLower(e.Question), needle) && !strings.Contains(strings.ToLower(e.Answer), needle) {
@@ -116,7 +124,11 @@ func (s *Server) askLogPage(w http.ResponseWriter, r *http.Request) {
 	}
 	link := func(page int) string {
 		v := url.Values{}
-		for k, val := range map[string]string{"server": d.Back, "kb": d.KB, "q": d.Q} {
+		from := ""
+		if d.FromAMA {
+			from = "ama"
+		}
+		for k, val := range map[string]string{"server": d.Back, "from": from, "kb": d.KB, "q": d.Q} {
 			if val != "" {
 				v.Set(k, val)
 			}
@@ -193,10 +205,15 @@ func logRowOf(e asklog.Entry) logRow {
 		row.Cost = money(*e.CostUSD)
 	}
 	var ex exchange
-	fill(&ex, e.Server, e.Answer, e.Titles)
+	if e.AMA {
+		row.KB = "Ask Me Anything"
+		ex = amaExchangeOf(e)
+	} else {
+		fill(&ex, e.Server, e.Answer, e.Titles)
+	}
 	row.HTML, row.Sources = ex.HTML, ex.Sources
 	for _, st := range e.Steps {
-		row.Steps = append(row.Steps, step{Tool: st.Tool, Detail: st.Detail})
+		row.Steps = append(row.Steps, step{Tool: st.Tool, Detail: st.Detail, Where: st.Source})
 	}
 	row.Facts = logFacts(e)
 	return row
@@ -214,6 +231,16 @@ func logFacts(e asklog.Entry) []fact {
 	add("Asked", e.Time.Local().Format("Mon 2 Jan 2006, 15:04:05"))
 	add("Knowledge base", e.KB)
 	add("Server", e.Server)
+	if e.AMA {
+		add("Asked in", "Ask Me Anything")
+		p := amaPick{Web: slices.Contains(e.Sources, ask.WebSource)}
+		for _, l := range e.Sources {
+			if l != ask.WebSource {
+				p.Labels = append(p.Labels, l)
+			}
+		}
+		add("Sources", p.Describe())
+	}
 	switch e.Outcome {
 	case asklog.Failed:
 		add("Outcome", "failed")

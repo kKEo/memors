@@ -73,7 +73,7 @@ func (s *Server) follow(w http.ResponseWriter, r *http.Request, st *stream) bool
 					b.WriteString("</div>\n")
 					draft = false
 				}
-				writeStep(&b, step{Tool: e.Tool, Detail: e.Detail})
+				writeStep(&b, step{Tool: e.Tool, Detail: e.Detail, Where: e.Source})
 				continue
 			}
 			if !draft {

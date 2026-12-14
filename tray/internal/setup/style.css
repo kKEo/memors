@@ -438,3 +438,18 @@ details.pop > .sheet {
 @media (prefers-reduced-motion: reduce) {
   .thinking .dot, div.work > .step::before, .draft::after { animation: none; }
 }
+
+/* Ask Me Anything: where a question went, and the sources to pick for the
+   next one. The note that the model answers alone shows only while nothing
+   is picked. */
+.turn .asked { margin: -4px 0 8px; color: var(--muted); font-size: 12px; text-align: right; }
+.sources-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; padding: 0; border: 0; min-width: 0; }
+.sources-pick legend { float: left; margin-right: 4px; color: var(--muted); font-size: 12px; }
+.sources-pick .chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel); font-size: 12px; cursor: pointer; user-select: none;
+}
+.sources-pick .chip:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.sources-pick .chip input { width: 13px; height: 13px; }
+.sources-pick .none-picked { font-size: 12px; }
+.sources-pick:has(input:checked) .none-picked { display: none; }

@@ -66,13 +66,13 @@ would be Choose… in the folder table. This one comes first, and saves. */}}
 
 <div class="panel" id="panel-ask">
 <section class="group"><h2>Claude Code</h2>
-<div class="row"><div class="hint">How <b>Ask the Knowledge Base…</b> runs Claude Code. It always runs with only the server's MCP attached; your own Claude Code settings are not read, so what it needs is set here. Changes apply to the next question.</div></div>
+<div class="row"><div class="hint">How <b>Ask the Knowledge Base…</b> and <b>Ask Me Anything…</b> run Claude Code. Ask runs with only the server's MCP attached; Ask Me Anything with only the sources picked for a question. Your own Claude Code settings are not read, so what it needs is set here. Changes apply to the next question.</div></div>
 <div class="row"><div class="status"><span class="dot{{if not .ClaudeOK}} bad{{end}}"></span><span>{{tilde .ClaudeStatus}}</span></div>
 <a class="button" href="/ask/log{{if .Back}}?server={{.Back}}{{end}}" title="Every question asked, and what it cost">Ask history…</a></div>
 <div class="row stack adv"><label class="label" for="claude_path">Claude Code location</label>
 <input type="text" id="claude_path" name="claude_path" value="{{.ClaudePath}}" placeholder="Find automatically ($PATH, ~/.local/bin, Homebrew, …)" class="wide"></div>
 <div class="row"><div><label class="label" for="ask_auth">Sign in with</label>
-<div class="hint">"Claude Code's own sign-in" is the account you logged in to with <code>claude</code>. An API key is billed to that key's Console account. Bedrock, Vertex AI and Foundry take their region, profile or project from <b>Environment for Claude Code</b>, an advanced option.</div></div>
+<div class="hint">"Claude Code's own sign-in" is the account you logged in to with <code>claude</code>. An API key is billed to that key's Console account. Bedrock, Vertex AI and Foundry take their region, profile or project from <b>Environment for Claude Code</b>, an advanced option. Ask Me Anything's web search may not be available with them; if a question to the web fails, sign in with Claude Code's own sign-in or an API key.</div></div>
 <select id="ask_auth" name="ask_auth">{{range .AskAuths}}<option value="{{.Value}}"{{if eq .Value $.Data.AskAuth}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>
 <div class="row"><div><label class="label" for="ask_secret">API key or token</label>
 <div class="hint">{{if .AskSecretStored}}{{if eq .AskSecretName "token"}}A token{{else}}An API key{{end}} is stored. Leave this empty to keep it.{{else}}Only for the API key and long-lived token sign-ins.{{end}} Kept in a file only you can read, never shown again, and deleted when you choose another sign-in.</div></div>

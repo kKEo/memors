@@ -75,6 +75,9 @@ const (
 // up reports whether a server process is (still) there.
 func (s State) up() bool { return s == Starting || s == Running || s == Stopping || s == Unreachable }
 
+// Up reports whether the server is up, though maybe not answering.
+func (s State) Up() bool { return s.up() }
+
 // ServerView is one server row.
 type ServerView struct {
 	Key        string // stable: the server URL, or "kb:<name>" when not running

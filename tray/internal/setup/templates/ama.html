@@ -1,0 +1,168 @@
+{{/* The Ask Me Anything page comes in three pieces, as the Ask page does
+(ask.html): ama_top ends inside the live turn, ama_landed closes it with the
+answer, ama_bottom closes the page. The sources to ask are checkboxes of the
+question form, sitting above it; a starter is a button of that form too, so
+it goes to the sources picked. */}}
+{{define "ama_top"}}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · MemoRS Tray</title><link rel="stylesheet" href="/style.css"></head>
+<body class="chat">
+<header class="top"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9.7 9.5a2.4 2.4 0 1 1 3.3 2.2c-.6.3-1 .8-1 1.5v.3"/><path d="M12 16.2h.01"/></svg></span>
+<div class="title"><div class="app">{{.Title}}</div><div class="sub">Answers from the knowledge bases, the web or the model, as you choose</div></div></header>
+{{- with .Data}}
+{{template "ama_past" .}}
+{{- if .Live}}
+<form method="post" action="/ama/stop" class="bottom stopbar">
+<div class="bar"><span class="thinking"><span class="dot"></span> {{if .LiveSum}}Writing up the conversation…{{else}}Answering from {{.LivePick.Describe}}…{{end}}</span><button title="Stop this {{if .LiveSum}}summary{{else}}answer{{end}}">Stop</button></div></form>
+{{- end}}
+<div class="scroll">{{if or .History .Live}}<div class="fill"></div>{{end}}
+<div class="thread{{if not (or .History .Live)}} empty{{end}}">
+{{- if not .ClaudeOK}}<div class="banner warn">{{.ClaudeWhy}}</div>{{end}}
+{{- if not (or .History .Live)}}
+<div class="welcome">
+<h1>Ask me anything</h1>
+<p class="lede">Pick where the answer comes from under the question box: your knowledge bases, the web, or neither, when the model answers from what it knows.</p>
+{{- if .CanAsk}}
+<div class="starters">
+{{- range .Starters}}
+<button form="ama-composer" name="starter" value="{{.}}" formnovalidate>{{.}}</button>
+{{- end}}
+</div>
+{{- end}}
+<details class="how"><summary>How it works</summary>
+<p>Your question goes to Claude Code, run headless with nothing but the sources you pick: the knowledge bases' read-only tools (search, read, explore, status), and the web search and page reader when the web is picked. It cannot change a knowledge base. With nothing picked it has no tools at all. Answers link to the memories and pages they rely on; earlier answers give follow-ups their context.</p></details>
+</div>
+{{- end}}
+{{- range $i, $e := .History}}{{$n := inc $i}}
+<article class="turn" id="t{{$n}}">
+<div class="q">{{$e.Question}}</div>
+{{- if and $e.Pick (not $e.Summary)}}<div class="asked">From {{$e.Pick.Describe}}</div>{{end}}
+{{- if $e.Steps}}
+<details class="work"><summary>{{len $e.Steps}} lookup{{if ne (len $e.Steps) 1}}s{{end}}</summary>
+{{- range $e.Steps}}
+<div class="step"><span>{{.Verb}}{{if .Detail}} {{if .Quoted}}<q class="what">{{.Detail}}</q>{{else}}<b class="what">{{.Detail}}</b>{{end}}{{end}}</span></div>
+{{- end}}
+</details>
+{{- end}}
+{{template "ama_result" dict "E" $e "N" $n "D" $.Data}}
+</article>
+{{- end}}
+{{- if .Live}}
+<article class="turn live" id="live">
+<div class="q">{{.Live}}</div>
+<div class="work">
+<div class="step"><span>{{if .LiveSum}}Reading the conversation{{else}}Asking Claude Code{{end}}</span></div>
+{{end}}
+{{- end}}{{end}}
+
+{{/* ama_past is the left pane: the window's conversations from the record. */}}
+{{define "ama_past"}}
+<aside class="past" aria-label="Conversations">
+<form method="post" action="/ama/clear" class="new"><button{{if .Live}} disabled{{end}} title="Start a new conversation; this one stays in the list">New conversation</button></form>
+<h2>Conversations</h2>
+{{- if .Past}}
+<ul>
+{{- range .Past}}
+<li{{if .Current}} class="current" aria-current="true"{{end}}>
+<form method="post" action="/ama/resume"><input type="hidden" name="conversation" value="{{.ID}}"><button class="conv"{{if $.Live}} disabled{{end}} title="{{.Title}}"><span class="t">{{.Title}}</span><span class="when">{{.When}} · {{if .Count}}{{.Count}} question{{if ne .Count 1}}s{{end}}{{else}}no questions yet{{end}}</span></button></form>
+{{- if .Writeups}}
+<ul class="writeups">
+{{- $id := .ID}}
+{{- range .Writeups}}
+<li><form method="post" action="/ama/resume"><input type="hidden" name="conversation" value="{{$id}}"><input type="hidden" name="at" value="{{.Entry}}"><button class="writeup"{{if $.Live}} disabled{{end}}>{{.Label}} <span class="when">{{.When}}</span></button></form></li>
+{{- end}}
+</ul>
+{{- end}}
+</li>
+{{- end}}
+</ul>
+{{- else}}
+<p class="none">Conversations show up here once a question is answered.</p>
+{{- end}}
+</aside>
+{{- end}}
+
+{{define "ama_landed"}}<i class="end"></i></div>
+{{with .Data}}{{if .History}}{{template "ama_result" dict "E" (index .History (dec .Last)) "N" .Last "D" .}}{{end}}{{end}}
+</article>
+{{end}}
+
+{{/* ama_result is what came of a question: E the exchange, N its number, D the page. */}}
+{{define "ama_result"}}
+{{- if .E.HTML}}<div class="answer md">{{.E.HTML}}</div>{{end}}
+{{- if .E.Sources}}
+<div class="sources"><span class="label">Sources</span>
+{{- range .E.Sources}}
+<a href="{{.Href}}" title="{{.URI}}">{{.Label}}</a>
+{{- end}}
+</div>
+{{- end}}
+{{- if .E.Err}}<div class="note err"><b>No answer.</b> {{.E.Err}}</div>
+{{- else if .E.Stopped}}<div class="note">Stopped before the {{if .E.Summary}}summary{{else}}answer{{end}} was finished.</div>{{end}}
+<div class="meta" id="m{{.N}}">
+{{- if .E.Answered}}<span>{{.E.Took}} · {{.E.Turns}} step{{if ne .E.Turns 1}}s{{end}}{{if .E.Cost}} · <span title="What Claude Code reports this answer cost">{{.E.Cost}}</span>{{end}}</span>
+{{- else if .E.Cost}}<span title="What Claude Code reports this question cost">{{.E.Cost}}</span>{{end}}
+{{- if .E.Answer}}
+<form method="post" action="/ama/copy"><input type="hidden" name="n" value="{{.N}}"><button class="link">{{if eq .D.Copied .N}}Copied ✓{{else if .E.Summary}}Copy summary{{else}}Copy answer{{end}}</button></form>
+{{- end}}
+{{- if and (eq .N .D.Last) .D.CanAsk (not .D.Live)}}
+{{- if and .E.Summary .E.Answered .D.Summaries}}
+{{template "ama_regenerate" .}}
+{{- else}}
+<form method="post" action="/ama/retry"><button class="link" title="{{if .E.Summary}}Write it up again, in place of this summary{{else}}Ask this question again, of the same sources, in place of this answer{{end}}">{{if not .E.Answered}}Try again{{else}}Ask again{{end}}</button></form>
+{{- end}}
+{{- end}}
+</div>
+{{- end}}
+
+{{define "ama_regenerate"}}
+<details class="pop"><summary title="Write this {{if eq .E.Summary.Style "article"}}article{{else}}summary{{end}} again, in place of it">Regenerate…</summary>
+<form method="post" action="/ama/regenerate" class="sheet">
+<h2>Regenerate this {{if eq .E.Summary.Style "article"}}article{{else}}summary{{end}}</h2>
+<label class="pick"><input type="radio" name="style" value="compact"{{if ne .E.Summary.Style "article"}} checked{{end}}><span><b>Summary</b><span class="muted">A compact recap to carry on from.</span></span></label>
+<label class="pick"><input type="radio" name="style" value="article"{{if eq .E.Summary.Style "article"}} checked{{end}}><span><b>Article</b><span class="muted">A piece with a thesis, and the proof for it.</span></span></label>
+<label class="pick"><input type="radio" name="from" value="revise" checked><span><b>Revise this one</b><span class="muted">Claude gets this write-up and changes it as the instructions say.</span></span></label>
+<label class="pick"><input type="radio" name="from" value="conversation"><span><b>Write it anew</b><span class="muted">From the conversation alone, as the first time.</span></span></label>
+<label class="details" for="regen-details">Instructions <span class="muted">(optional)</span></label>
+<textarea id="regen-details" name="details" rows="3" maxlength="2000" placeholder="What to change: shorter, another audience, a different focus…">{{.E.Summary.Details}}</textarea>
+<div class="buttons"><a class="button" href="/ama#m{{.N}}">Cancel</a><button class="primary">Regenerate</button></div>
+</form></details>
+{{- end}}
+
+{{define "ama_bottom"}}</div></div>
+{{with .Data}}
+<div class="bottom">
+{{- if .CanAsk}}
+<fieldset class="sources-pick">
+<legend>Ask</legend>
+{{- range .KBs}}
+<label class="chip" title="The knowledge base {{.Label}}, read-only"><input type="checkbox" form="ama-composer" name="kb" value="{{.Key}}"{{if .Checked}} checked{{end}}> {{.Label}}</label>
+{{- else}}
+<span class="muted" title="Start a server from the menu bar to ask its knowledge base">No knowledge base is running.</span>
+{{- end}}
+<label class="chip web" title="{{if .WebNote}}{{.WebNote}}{{else}}Search the web and read pages{{end}}"><input type="checkbox" form="ama-composer" name="web" value="1"{{if .Web}} checked{{end}}> The web{{if .WebNote}} <span aria-hidden="true">⚠</span>{{end}}</label>
+<span class="none-picked muted">Nothing picked: the model answers alone.</span>
+</fieldset>
+<form method="post" action="/ama" class="composer" id="ama-composer">
+<textarea id="question" name="question" rows="2" maxlength="4000" aria-label="{{if .History}}Follow-up question{{else}}Your question{{end}}" placeholder="{{if .History}}Ask a follow-up…{{else}}Ask anything…{{end}}" required autofocus></textarea>
+<a class="model" href="/settings?tab=ask" title="The model that answers. Change it in Ask settings.">Model <b>{{.Model}}</b></a>
+<button class="primary" title="Send (⌘↩)">Ask</button>
+</form>
+{{- end}}
+<div class="under"><span>{{.Setup}}</span><span class="sep">·</span><a href="/settings?tab=ask">Ask settings…</a><span class="sep">·</span><a href="/ask/log?from=ama">History…</a>
+{{- if .CanSummarize}}<span class="sep">·</span>
+<details class="pop"><summary title="Write this conversation up as a summary or an article">Summarize…</summary>
+<form method="post" action="/ama/summary" class="sheet">
+<h2>Summarize this conversation</h2>
+<label class="pick"><input type="radio" name="style" value="compact" checked><span><b>Summary</b><span class="muted">A compact recap to carry on from: what was asked, what was found, what is still open.</span></span></label>
+<label class="pick"><input type="radio" name="style" value="article"><span><b>Article</b><span class="muted">A piece with a thesis, and the proof for it from the answers.</span></span></label>
+<label class="details" for="details">Details <span class="muted">(optional)</span></label>
+<textarea id="details" name="details" rows="3" maxlength="2000" placeholder="Purpose, target audience, length, language…"></textarea>
+<div class="buttons"><a class="button" href="/ama">Cancel</a><button class="primary">Summarize</button></div>
+</form></details>
+{{- end}}
+{{- if .History}}<span class="sep">·</span><button class="link" form="clear" title="Start a new conversation; this one stays in the list on the left">New conversation</button>{{end}}
+{{- if .CanAsk}}<span class="keys">⌘↩ to send</span>{{end}}</div>
+</div>
+<form id="clear" method="post" action="/ama/clear"></form>
+{{end}}</body></html>{{end}}
