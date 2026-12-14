@@ -46,6 +46,13 @@ When no memors-mcp process has the file open, `-wal` and `-shm` are empty or abs
 A backup taken by an older binary is migrated forward on first write. A backup from a newer
 binary is refused by an older one.
 
+## One namespace
+
+To back up or move a single namespace, with its facts, history and graph, write a bundle with
+`memors-mcp export --bundle <file> --ns <name>` and load it with `memors-mcp import <file>`. See
+[A namespace bundle](export.md#a-namespace-bundle). A bundle has no logs, audit or vectors, so
+it does not replace the whole-file backup above.
+
 ## A human-readable copy
 
 `memors-mcp export --md <dir>` writes every live document as markdown with full provenance front
