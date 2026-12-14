@@ -232,9 +232,10 @@ For an LLM gateway, leave `ask.auth` out and put `ANTHROPIC_BASE_URL` and
 **Ask Me Anything…**, in the menu below **Servers ▸**, opens one window for the whole tray. It
 takes any question and sends it where you choose. Under the question box you pick any of the
 running servers' knowledge bases, and **The web**. If you pick nothing, the model answers from
-what it knows. A new conversation picks every running knowledge base and leaves the web out.
-After that, the window remembers the last pick, and **Ask again** goes to the sources the
-question first went to.
+what it knows. Every conversation, including one started with **New conversation**, begins with
+nothing ticked, so the model answers alone until you pick sources. Within a conversation, the
+window remembers the last pick, and **Ask again** goes to the sources the question first went
+to.
 
 Claude Code runs as it does for Ask, with the same sign-in, model and limits (the `ask` keys),
 and the same fixed flags, with these differences:
