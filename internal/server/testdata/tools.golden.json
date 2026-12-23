@@ -862,7 +862,7 @@
           ]
         },
         "granularity": {
-          "description": "chunk (default: passages), document (one result per document) or fact (stored facts with their evidence).",
+          "description": "chunk (default: passages), document (one result per document), fact (stored facts with their evidence) or page (curated pages written from passages: derived, cited, marked when stale).",
           "type": "string"
         },
         "max_tokens": {

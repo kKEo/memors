@@ -13,16 +13,19 @@ another agent, or by the human; nothing is fetched by the server. Eleven tools, 
 1. **Orient once.** Call `status` at the start of a session, or read the resource `memo://index`
    (under 8 KB). It tells you which namespaces exist and whether search is degraded.
 2. **Search concise, then read.** `search(query, response_format: "concise")` returns one line per
-   result with a `memo://` address, a relevance band (`strong`, `moderate`, `weak`) and provenance.
+   result with a `memo://` address, a relevance band (`strong`, `moderate`, `weak`,
+   `very-weak`, or `keyword-only` when there is no similarity to measure) and provenance.
    Read only what you need: `read(uri, granularity: "section")` shows the passage with its
    neighbours; `granularity: "document"` gives the whole text under `max_tokens`.
 3. **Scope before you widen.** Pass `scope.library` and `scope.version` when the question is about
    a pinned dependency; `scope.namespaces` when you know the shelf. A result list that says
    `truncated: 12` and `narrow_hint: scope.version` is telling you how.
-4. **Trust the abstention.** An empty result with a `reason` means the knowledge base has nothing
-   on this; do not retry with synonyms more than once. Record the answer with `ingest` or
-   `remember` once you find it elsewhere, so the next session does not repeat the search. When
-   you cannot find it, record the question with `inquire` (see below).
+4. **Read the `reason`, then trust the abstention.** If it says that every match is in
+   `exclude_ids` or that no retrieval arm could run, follow the `hint`. Otherwise the knowledge
+   base has nothing on this in the scope you searched; do not retry with synonyms more than once.
+   Record the answer with `ingest` or `remember` once you find it elsewhere, so the next session
+   does not repeat the search. When you cannot find it, record the question with `inquire` (see
+   below).
 5. **Use `exclude_ids` on the second page.** The server is stateless; pass the addresses you have
    already read and the next call skips them.
 

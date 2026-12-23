@@ -442,7 +442,7 @@ func TestAskPrompt(t *testing.T) {
 	for _, want := range []string{
 		"knowledge base `work` only",
 		"`search`", `granularity: "fact"`, "`read`", "memo://",
-		"only when search returns no results and gives a `reason`",
+		"only when search returns no results", "follow the `hint` instead",
 		"do not fill the gap from general knowledge",
 		"`exclude_ids` only to get more results for the same question",
 		"call `status`",

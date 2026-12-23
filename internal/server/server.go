@@ -337,7 +337,7 @@ type searchArgs struct {
 	Queries        []string    `json:"queries,omitempty" jsonschema:"Several phrasings of the same question; results are fused. Use instead of or in addition to query."`
 	Mode           string      `json:"mode,omitempty" jsonschema:"auto (default), hybrid, keyword, exact, semantic, graph. auto adds exact-identifier matching when the query looks like code, and the entity and graph arms when it names two or more known things or asks how things relate; graph runs only those structural arms."`
 	Scope          searchScope `json:"scope,omitempty" jsonschema:"Narrow before ranking; filters never lose results."`
-	Granularity    string      `json:"granularity,omitempty" jsonschema:"chunk (default: passages), document (one result per document) or fact (stored facts with their evidence)."`
+	Granularity    string      `json:"granularity,omitempty" jsonschema:"chunk (default: passages), document (one result per document), fact (stored facts with their evidence) or page (curated pages written from passages: derived, cited, marked when stale)."`
 	AsOf           string      `json:"as_of,omitempty" jsonschema:"RFC3339 or YYYY-MM-DD: answer with what the knowledge base believed at that time (superseded revisions and replaced facts that were current then). Forgotten records are never returned."`
 	ResponseFormat string      `json:"response_format,omitempty" jsonschema:"concise (default: one line per hit), detailed (full passage), explain (detailed plus why each result ranked and a per-query trace)."`
 	MaxTokens      int         `json:"max_tokens,omitempty" jsonschema:"Response budget; results are packed to fit and the trace says how many were left out. Default 2000."`

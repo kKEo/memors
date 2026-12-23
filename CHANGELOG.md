@@ -9,6 +9,8 @@ All notable changes. Tags follow semantic versioning; each tag has an eval repor
   `read`, `explore`, `status`), as the user guide says. Before, Claude could also call the ones
   that write, such as `remember` and `forget`. To have something remembered or forgotten, use
   Claude Code or the command line.
+- **Agents**: the `search` tool's description now lists `granularity: page`, and `SKILL.md` and
+  the `ask` prompt say which empty results do not mean that the knowledge base has nothing.
 - **MemoRS Tray**: while one of its windows is open, MemoRS Tray has an icon in the Dock and
   a place in the ⌘⇥ switcher, so a window behind others or minimized can be found again. The
   icon leaves the Dock when the last window closes ([#16](https://github.com/kKEo/memors/issues/16)).
