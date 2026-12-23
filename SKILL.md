@@ -76,10 +76,15 @@ with everything attached: write a page for an entity from the passages given, co
 statement in `must_cover`, cite passages as `memo://chunk/<n>`; or pick which of two
 disagreeing facts to keep (the payload states the rule the server would apply: trust first,
 then recency); or say whether two names are one thing. Always `submit` with `dry_run: true`
-first and read the `omitted` and `unsupported` lists: the first are facts you left out, the
-second are sentences no source backs. Fix, then submit for real. Pages you write are stored as
+first and read the lists it returns: `omitted` holds what you left out, `unsupported` the
+sentences no source backs, and `misquoted` the quoted examples that are not word for word from a
+source. Fix, then submit for real. Pages you write are stored as
 derived (`is_inference`) and go stale by themselves when a source changes; a `stale` item asks
 you to rebuild. Never paraphrase beyond the passages: the page is a summary, not a source.
+
+The book people read comes in order: entity pages, the `outline`, a `topic` page per chapter,
+then the `overview`. Each of the last three carries a `guide`; follow it, and call `compact`
+again after each step.
 
 ## Reading results
 
