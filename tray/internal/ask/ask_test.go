@@ -28,7 +28,7 @@ func TestArgsIsolateClaude(t *testing.T) {
 	args := Args("/x/mcp.json", "q", Options{})
 	for _, want := range [][]string{
 		{"-p"}, {"--setting-sources", ""}, {"--strict-mcp-config"}, {"--mcp-config", "/x/mcp.json"},
-		{"--disable-slash-commands"}, {"--tools", ""}, {"--allowedTools", "mcp__memors__*"}, {"--no-session-persistence"}, {"--max-turns", "12"},
+		{"--disable-slash-commands"}, {"--tools", ""}, {"--no-session-persistence"}, {"--max-turns", "12"},
 	} {
 		if i := slices.Index(args, want[0]); i < 0 || (len(want) > 1 && (i+1 >= len(args) || args[i+1] != want[1])) {
 			t.Errorf("args lack %q: %q", want, args)
@@ -36,6 +36,13 @@ func TestArgsIsolateClaude(t *testing.T) {
 	}
 	if args[len(args)-1] != "q" {
 		t.Errorf("the prompt must come last: %q", args)
+	}
+	// Ask only reads: every tool that changes the knowledge base is denied.
+	if v, _ := argValue(args, "--allowedTools"); v != "mcp__memors__search,mcp__memors__read,mcp__memors__explore,mcp__memors__status" {
+		t.Errorf("--allowedTools = %q", v)
+	}
+	if v, _ := argValue(args, "--disallowedTools"); v != "mcp__memors__ingest,mcp__memors__remember,mcp__memors__forget,mcp__memors__promote,mcp__memors__inquire,mcp__memors__compact,mcp__memors__submit" {
+		t.Errorf("--disallowedTools = %q", v)
 	}
 	for _, flag := range []string{"--model", "--effort", "--max-budget-usd"} {
 		if slices.Contains(args, flag) {

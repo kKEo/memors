@@ -16,8 +16,8 @@ import (
 // WebSource is the Source of an event from a web tool.
 const WebSource = "web"
 
-// AMATools are the tools of a knowledge base that Ask Me Anything may
-// call: those that only read.
+// AMATools are the tools of a knowledge base that Ask Me Anything and Ask
+// the Knowledge Base may call: those that only read.
 var AMATools = []string{"search", "read", "explore", "status"}
 
 // webTools are Claude Code's built-in tools for the web.
@@ -108,7 +108,7 @@ func AMASystemPrompt(src Sources) string {
 		for i, kb := range src.KBs {
 			fmt.Fprintf(&b, "\n- %q: the knowledge base %q", mcpName(i), kb.Label)
 		}
-		b.WriteString("\nLook in them first with their tools (search, explore, read, status) whenever the question may concern what they hold, " +
+		b.WriteString("\nLook in them first with their tools whenever the question may concern what they hold, " +
 			"and prefer what they say. Cite them: after a statement from a knowledge base, give the memo:// address it comes from, " +
 			"exactly as the tools returned it, so the reader can open it.")
 	}

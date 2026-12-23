@@ -353,26 +353,24 @@ func Binary(configured string) (string, error) {
 
 // SystemPrompt tells claude what it is for.
 const SystemPrompt = `You answer questions about one knowledge base, served by the "memors" MCP server. ` +
-	`Always look in the knowledge base first with its tools (search, explore, read, status) and answer from what you find; ` +
+	`Always look in the knowledge base first with its tools and answer from what you find; ` +
 	`never answer from general knowledge alone. When the knowledge base has nothing on the topic, say so plainly. ` +
 	`Be concise and concrete. Write Markdown: short paragraphs, and a list, a table or a code block where it makes the answer easier to read. ` +
 	`Cite your sources: after a statement, give the memo:// address it comes from, exactly as the tools returned it, so the reader can open it.`
 
 // Args is the command line (after the executable) that asks prompt with
 // the MCP configuration file at mcpConfig and nothing else attached, as o
-// says. The isolation flags are not configurable.
+// says. Of the server's tools it gets those that only read: a document it
+// reads must not be able to talk it into a change. The isolation flags are
+// not configurable.
 func Args(mcpConfig, prompt string, o Options) []string {
-	return args(SystemPrompt, mcpConfig, prompt, o)
+	return argsWith(SystemPrompt, mcpConfig, prompt, o, AMATools)
 }
 
 // SummaryArgs is the command line that writes a conversation up: isolated
 // as Args is, and with no MCP server either, so claude has no tools at all.
 func SummaryArgs(prompt string, o Options) []string {
-	return args(SummarySystemPrompt, "", prompt, o)
-}
-
-func args(system, mcpConfig, prompt string, o Options) []string {
-	return argsWith(system, mcpConfig, prompt, o, nil)
+	return build(SummarySystemPrompt, "", nil, prompt, o)
 }
 
 // MemorsTools are the tools of the "memors" MCP server. A job names the
@@ -380,15 +378,11 @@ func args(system, mcpConfig, prompt string, o Options) []string {
 // job has no business with is not even offered to the model.
 var MemorsTools = []string{"ingest", "search", "read", "remember", "forget", "promote", "explore", "inquire", "compact", "submit", "status"}
 
-// argsWith is args with the server's tools narrowed to tools; nil allows
-// them all.
+// argsWith is the command line with only the server's tools named in tools
+// allowed, and every other one denied.
 func argsWith(system, mcpConfig, prompt string, o Options, tools []string) []string {
 	var mcp []string
-	switch {
-	case mcpConfig == "":
-	case tools == nil:
-		mcp = []string{"--mcp-config", mcpConfig, "--allowedTools", "mcp__memors__*"}
-	default:
+	if mcpConfig != "" {
 		var allow, deny []string
 		for _, t := range MemorsTools {
 			if slices.Contains(tools, t) {

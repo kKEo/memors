@@ -189,7 +189,10 @@ plain text. Once it passes 16 MB the older half of its entries is dropped.
 
 **Ask the Knowledge Base…** runs `claude -p` in a private temporary directory with
 `--setting-sources ""`, `--strict-mcp-config`, `--disable-slash-commands`, `--tools ""` and
-`--no-session-persistence`. These flags are fixed. Because no settings file is read, a model,
+`--no-session-persistence`. Of the server's tools it allows only those that read: `search`,
+`read`, `explore` and `status`. The others (`ingest`, `remember`, `forget`, `promote`,
+`inquire`, `compact`, `submit`) are denied by name, so asking never changes the knowledge base.
+These flags are fixed. Because no settings file is read, a model,
 an `apiKeyHelper` or an `env` block in `~/.claude/settings.json` has no effect here; the `ask`
 keys above replace them. They are read for every question, so a change needs no restart.
 
@@ -240,10 +243,8 @@ to.
 Claude Code runs as it does for Ask, with the same sign-in, model and limits (the `ask` keys),
 and the same fixed flags, with these differences:
 
-- Each knowledge base picked is attached as its own MCP server (`kb1`, `kb2`, …), and only its
-  read-only tools are allowed: `search`, `read`, `explore` and `status`. The others (`ingest`,
-  `remember`, `forget`, `promote`, `compact`, `submit`) are denied by name. Ask Me Anything
-  never changes a knowledge base. A server that asks for a client certificate (mTLS) is not
+- Each knowledge base picked is attached as its own MCP server (`kb1`, `kb2`, …), each with the
+  same read-only tools as Ask. A server that asks for a client certificate (mTLS) is not
   offered.
 - **The web** turns on Claude Code's built-in `WebSearch` and `WebFetch` (`--tools
   "WebSearch,WebFetch"`), and nothing else. Without it, `--tools ""` holds as for Ask. Web
