@@ -51,6 +51,8 @@ type BundleStats struct {
 	Counts    map[string]int `json:"counts"`            // records written or added, per table
 	Skipped   map[string]int `json:"skipped,omitempty"` // --merge: records already there
 	Remapped  bool           `json:"remapped,omitempty"`
+	Demoted   int            `json:"demoted,omitempty"`  // records the bundle marked curated, stored as user
+	Outside   int            `json:"outside,omitempty"`  // references to records the bundle does not hold, left out
 	Embedded  int            `json:"embedded,omitempty"` // chunk vectors made during import
 	Pending   int            `json:"pending,omitempty"`  // chunk vectors left for backfill
 }
@@ -67,6 +69,7 @@ type bundleTable struct {
 	textID  bool     // "id" is a UUID
 	intID   bool     // "id" is an INTEGER the target assigns
 	refs    []string // columns holding text ids of other records
+	optRefs []string // of refs, those that may be NULL
 	chunks  []string // columns holding chunk ids
 	needs   bool     // a chunk column that does not resolve drops the row (else it is set NULL)
 	rewrite []string // text columns that may carry memo:// addresses
@@ -81,18 +84,18 @@ var bundleTables = []bundleTable{
 	{name: "namespaces", where: `name = ?`, nsCol: "name"},
 	{name: "sources", where: `namespace = ?`, order: "created_at, id", nsCol: "namespace", textID: true},
 	{name: "documents", where: `source_id IN (SELECT id FROM sources WHERE namespace = ?)`, order: "source_id, revision", textID: true,
-		refs: []string{"source_id", "superseded_by"}, rewrite: []string{"content", "context"}},
+		refs: []string{"source_id", "superseded_by"}, optRefs: []string{"superseded_by"}, rewrite: []string{"content", "context"}},
 	{name: "chunks", where: `id IN (` + nsChunks + `)`, order: "id", intID: true,
 		refs: []string{"document_id"}, rewrite: []string{"text", "context_header"}},
-	{name: "entities", where: `namespace = ?`, order: "created_at, id", nsCol: "namespace", textID: true, refs: []string{"summary_page_id"}},
+	{name: "entities", where: `namespace = ?`, order: "created_at, id", nsCol: "namespace", textID: true, refs: []string{"summary_page_id"}, optRefs: []string{"summary_page_id"}},
 	{name: "entity_aliases", where: `entity_id IN (` + nsEntities + `)`, order: "entity_id, key", refs: []string{"entity_id"}},
 	{name: "mentions", where: `entity_id IN (` + nsEntities + `)`, order: "entity_id, chunk_id", refs: []string{"entity_id"}, chunks: []string{"chunk_id"}, needs: true},
 	{name: "edges", where: `src IN (` + nsEntities + `)`, order: "id", intID: true, refs: []string{"src", "dst"}, chunks: []string{"evidence_chunk_id"}},
 	{name: "facts", where: `namespace = ?`, order: "recorded_at, id", nsCol: "namespace", textID: true,
-		refs: []string{"subject_entity_id", "superseded_by"}, chunks: []string{"evidence_chunk_id"}, rewrite: []string{"statement"}},
+		refs: []string{"subject_entity_id", "superseded_by"}, optRefs: []string{"subject_entity_id", "superseded_by"}, chunks: []string{"evidence_chunk_id"}, rewrite: []string{"statement"}},
 	{name: "outline_chapters", where: `namespace = ?`, order: "position, id", nsCol: "namespace", textID: true},
 	{name: "outline_members", where: `chapter_id IN (SELECT id FROM outline_chapters WHERE namespace = ?)`, order: "chapter_id, position", refs: []string{"chapter_id", "ref_id"}},
-	{name: "pages", where: `namespace = ?`, order: "built_at, id", nsCol: "namespace", textID: true, refs: []string{"subject_id"}, rewrite: []string{"content"}},
+	{name: "pages", where: `namespace = ?`, order: "built_at, id", nsCol: "namespace", textID: true, refs: []string{"subject_id"}, optRefs: []string{"subject_id"}, rewrite: []string{"content"}},
 	{name: "page_sources", where: `page_id IN (SELECT id FROM pages WHERE namespace = ?)`, order: "page_id, chunk_id", refs: []string{"page_id"}, chunks: []string{"chunk_id"}, needs: true},
 	{name: "page_deps", where: `page_id IN (SELECT id FROM pages WHERE namespace = ?)`, order: "page_id, dep_page_id", refs: []string{"page_id", "dep_page_id"}},
 	{name: "experts", where: `namespace = ?`, order: "created_at, id", nsCol: "namespace", textID: true},
@@ -183,10 +186,14 @@ func exportTable(ctx context.Context, tx *sql.Tx, enc *json.Encoder, t bundleTab
 
 // ImportOptions steers ImportBundle.
 type ImportOptions struct {
-	As      string // import under this namespace instead of the bundle's own
-	Merge   bool   // add what is missing to a namespace that exists
-	Actor   string
-	Channel string
+	As    string // import under this namespace instead of the bundle's own
+	Merge bool   // add what is missing to a namespace that exists
+	// KeepTrust keeps the bundle's curated trust. Without it, curated
+	// records are stored as user: a bundle is a file anyone can write, so it
+	// cannot vouch for itself.
+	KeepTrust bool
+	Actor     string
+	Channel   string
 }
 
 // ErrNamespaceExists is returned when an import would land on a namespace
@@ -195,6 +202,10 @@ var ErrNamespaceExists = errors.New("namespace already exists")
 
 // ErrBundleNewer is returned for a bundle made by a newer schema.
 var ErrBundleNewer = errors.New("bundle made by a newer memors-mcp")
+
+// ErrRecordElsewhere is returned when a merge meets one of its records in
+// another namespace.
+var ErrRecordElsewhere = errors.New("the bundle holds a record of another namespace")
 
 // ErrBundleInvalid is returned for a file that is not a complete bundle.
 var ErrBundleInvalid = errors.New("not a complete namespace bundle")
@@ -290,6 +301,8 @@ type importer struct {
 	ids     map[string]string // bundle text id -> id in the target
 	chunks  map[int64]int64   // bundle chunk id -> chunk id in the target
 	dropped map[string]bool   // records skipped, so the rows needing them are skipped too
+	held    map[string]bool   // every text id the bundle holds
+	keep    bool              // keep curated trust
 	cols    map[string]map[string]bool
 	later   []laterRewrite // rows whose text names chunks, fixed once chunks exist
 	st      *BundleStats
@@ -332,8 +345,17 @@ func (s *Store) ImportBundle(ctx context.Context, r io.Reader, opts ImportOption
 		return nil, err
 	}
 	im := &importer{tx: tx, target: target, merge: opts.Merge, ids: map[string]string{}, chunks: map[int64]int64{},
-		dropped: map[string]bool{}, cols: map[string]map[string]bool{},
+		dropped: map[string]bool{}, cols: map[string]map[string]bool{}, held: map[string]bool{}, keep: opts.KeepTrust,
 		st: &BundleStats{Namespace: target, Counts: map[string]int{}, Skipped: map[string]int{}}}
+	for _, t := range bundleTables {
+		if t.textID {
+			for _, rec := range recs[t.name] {
+				if id, ok := rec["id"].(string); ok {
+					im.held[id] = true
+				}
+			}
+		}
+	}
 	if !opts.Merge {
 		clash, err := im.idsClash(ctx, recs)
 		if err != nil {
@@ -367,7 +389,8 @@ func (s *Store) ImportBundle(ctx context.Context, r io.Reader, opts ImportOption
 	if opts.Channel == "" {
 		opts.Channel = ChannelCLI
 	}
-	detail := map[string]any{"from": h.Namespace, "merge": opts.Merge, "remapped": im.st.Remapped, "counts": im.st.Counts}
+	detail := map[string]any{"from": h.Namespace, "merge": opts.Merge, "remapped": im.st.Remapped, "counts": im.st.Counts,
+		"keep_trust": opts.KeepTrust, "demoted": im.st.Demoted, "outside": im.st.Outside}
 	if err := writeAudit(ctx, tx, s.metrics, nowMs, opts.Actor, opts.Channel, "import", "memo://ns/"+target, detail); err != nil {
 		return nil, err
 	}
@@ -474,9 +497,27 @@ func (im *importer) row(ctx context.Context, t bundleTable, have map[string]bool
 			}
 			return false, nil
 		}
+		overview := t.name == "pages" && c == "subject_id" && v == OverviewSubject
+		if !im.held[v] && !overview {
+			// A record the bundle does not hold: maybe one of another
+			// namespace. It is never linked to.
+			im.st.Outside++
+			if slices.Contains(t.optRefs, c) {
+				rec[c] = nil
+				continue
+			}
+			if t.textID {
+				im.dropped[ownID] = true
+			}
+			return false, nil
+		}
 		if n, ok := im.ids[v]; ok {
 			rec[c] = n
 		}
+	}
+	if tr, ok := rec["trust"].(string); ok && tr == TrustCurated && !im.keep {
+		rec["trust"] = TrustUser
+		im.st.Demoted++
 	}
 	for _, c := range t.chunks {
 		if rec[c] == nil {
@@ -579,9 +620,17 @@ func (im *importer) skipped(ctx context.Context, t bundleTable, rec map[string]a
 	if !t.textID || ownID == "" {
 		return nil
 	}
-	var one int
-	err := im.tx.QueryRowContext(ctx, `SELECT 1 FROM `+t.name+` WHERE id = ?`, rec["id"]).Scan(&one)
+	var ns string
+	q2 := `SELECT namespace FROM ` + t.name + ` WHERE id = ?`
+	if t.name == "documents" {
+		q2 = `SELECT s.namespace FROM documents d JOIN sources s ON s.id = d.source_id WHERE d.id = ?`
+	}
+	err := im.tx.QueryRowContext(ctx, q2, rec["id"]).Scan(&ns)
 	if err == nil {
+		if ns != im.target {
+			return fmt.Errorf("%w: %s %s belongs to namespace %q; import it under a new name with --as <name>, without --merge",
+				ErrRecordElsewhere, strings.TrimSuffix(t.name, "s"), ownID, ns)
+		}
 		return nil // the same record is there
 	}
 	if !errors.Is(err, sql.ErrNoRows) {

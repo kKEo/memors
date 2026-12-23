@@ -672,12 +672,13 @@ func runImport(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	as := fs.String("as", "", "import under this namespace instead of the bundle's own")
 	merge := fs.Bool("merge", false, "add what is missing to a namespace that exists; records already there are kept")
 	embed := fs.Bool("embed", true, "embed now (false: queue the vectors for later)")
+	keepTrust := fs.Bool("keep-trust", false, "keep the bundle's curated trust (only for a bundle you made yourself); without it curated records are stored as user")
 	positional, err := parseInterspersed(fs, args)
 	if err != nil {
 		return err
 	}
 	if len(positional) != 1 {
-		return errors.New("usage: memors-mcp import <file> [--as <name> | --merge] [--embed=false]")
+		return errors.New("usage: memors-mcp import <file> [--as <name> | --merge] [--keep-trust] [--embed=false]")
 	}
 	f, err := os.Open(positional[0])
 	if err != nil {
@@ -691,7 +692,7 @@ func runImport(ctx context.Context, args []string, stdout, stderr io.Writer) err
 		return err
 	}
 	defer closeFn()
-	st, err := store.ImportBundle(ctx, f, kb.ImportOptions{As: *as, Merge: *merge, Actor: "cli", Channel: kb.ChannelCLI})
+	st, err := store.ImportBundle(ctx, f, kb.ImportOptions{As: *as, Merge: *merge, KeepTrust: *keepTrust, Actor: "cli", Channel: kb.ChannelCLI})
 	switch {
 	case errors.Is(err, kb.ErrNamespaceExists):
 		return fmt.Errorf("%w; use --as <new-name> to import it beside the one there, or --merge to add what is missing", err)
@@ -703,6 +704,12 @@ func runImport(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	fmt.Fprintf(stdout, "imported namespace %q (%s)\n", st.Namespace, bundleCounts(st))
 	if n := sumCounts(st.Skipped); n > 0 {
 		fmt.Fprintf(stdout, "kept %d record(s) that were already there\n", n)
+	}
+	if st.Demoted > 0 {
+		fmt.Fprintf(stdout, "%d record(s) the bundle marked curated were stored as user; for a bundle you made yourself, import with --keep-trust\n", st.Demoted)
+	}
+	if st.Outside > 0 {
+		fmt.Fprintf(stdout, "left out %d link(s) to records the bundle does not hold\n", st.Outside)
 	}
 	if st.Remapped {
 		fmt.Fprintln(stdout, "the records were already in this knowledge base, so the copies got new ids and their memo:// links were rewritten")

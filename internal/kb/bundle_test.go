@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -261,5 +262,80 @@ func TestBundleExportUnknownNamespace(t *testing.T) {
 	s, _ := openTestStore(t, nil)
 	if _, err := s.ExportBundle(context.Background(), &bytes.Buffer{}, "nope"); !errors.Is(err, ErrNamespaceNotFound) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestBundleImportCapsCuratedTrust(t *testing.T) {
+	src, _, _ := bundleFixture(t)
+	ctx := context.Background()
+	data := exportBundle(t, src, "widgets")
+	// The fixture's outline was set by a human, so its chapter is curated.
+	dst, dstDB := openTestStore(t, nil)
+	st, err := dst.ImportBundle(ctx, bytes.NewReader(data), ImportOptions{})
+	if err != nil || st.Demoted == 0 || st.Outside != 0 {
+		t.Fatalf("import: %+v %v", st, err)
+	}
+	if n := count(t, dstDB, `SELECT COUNT(*) FROM outline_chapters WHERE trust = 'curated'`); n != 0 {
+		t.Fatalf("%d curated chapters kept without KeepTrust", n)
+	}
+	kept, keptDB := openTestStore(t, nil)
+	if st, err := kept.ImportBundle(ctx, bytes.NewReader(data), ImportOptions{KeepTrust: true}); err != nil || st.Demoted != 0 {
+		t.Fatalf("keep trust: %+v %v", st, err)
+	}
+	if n := count(t, keptDB, `SELECT COUNT(*) FROM outline_chapters WHERE trust = 'curated'`); n != 1 {
+		t.Fatalf("KeepTrust kept %d curated chapters", n)
+	}
+}
+
+// craftedBundle is a bundle for namespace "evil" whose records are given
+// as JSON lines.
+func craftedBundle(lines ...string) []byte {
+	var b bytes.Buffer
+	w := gzip.NewWriter(&b)
+	fmt.Fprintf(w, `{"bundle":%q,"format":1,"schema":1,"namespace":"evil"}`+"\n", BundleKind)
+	counts := map[string]int{}
+	for _, l := range lines {
+		fmt.Fprintln(w, l)
+		var rec struct{ T string }
+		_ = json.Unmarshal([]byte(l), &rec)
+		counts[rec.T]++
+	}
+	end, _ := json.Marshal(map[string]any{"t": "end", "counts": counts})
+	fmt.Fprintln(w, string(end))
+	_ = w.Close()
+	return b.Bytes()
+}
+
+func TestBundleNeverWritesIntoAnotherNamespace(t *testing.T) {
+	s, db, ids := bundleFixture(t)
+	ctx := context.Background()
+	before := tableCounts(t, db, "widgets")
+	// A revision of a widgets source, an alias of a widgets entity and a
+	// chapter member pointing at it: none of them may land.
+	data := craftedBundle(
+		`{"t":"namespaces","name":"evil","created_at":1}`,
+		fmt.Sprintf(`{"t":"documents","id":"d-evil","source_id":%q,"revision":9,"content":"pwned","created_at":1,"updated_at":1}`, ids["source:Client.Connect"]),
+		fmt.Sprintf(`{"t":"entity_aliases","alias":"pwned","key":"pwned","entity_id":%q}`, ids["Client.Connect"]),
+		`{"t":"outline_chapters","id":"c-evil","position":0,"title":"Evil","created_at":1,"updated_at":1}`,
+		fmt.Sprintf(`{"t":"outline_members","chapter_id":"c-evil","position":0,"kind":"entity","ref_id":%q}`, ids["Pipeline Schedulers"]),
+	)
+	st, err := s.ImportBundle(ctx, bytes.NewReader(data), ImportOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Outside != 3 || st.Counts["documents"] != 0 || st.Counts["entity_aliases"] != 0 || st.Counts["outline_members"] != 0 {
+		t.Fatalf("stats: %+v", st)
+	}
+	if after := tableCounts(t, db, "widgets"); fmt.Sprint(after) != fmt.Sprint(before) {
+		t.Fatalf("widgets changed: %v -> %v", before, after)
+	}
+
+	// A merge that meets a widgets record under its own id is refused.
+	data = craftedBundle(
+		`{"t":"namespaces","name":"evil","created_at":1}`,
+		fmt.Sprintf(`{"t":"facts","id":%q,"statement":"pwned","recorded_at":1,"trust":"user","origin":"user-said"}`, ids["fact"]),
+	)
+	if _, err := s.ImportBundle(ctx, bytes.NewReader(data), ImportOptions{Merge: true}); !errors.Is(err, ErrRecordElsewhere) {
+		t.Fatalf("merge onto another namespace's record: %v", err)
 	}
 }

@@ -40,7 +40,7 @@ the summary. Flags may come before or after positional arguments.
 | `memors-mcp explore <name>` | ro | Walk the graph from one entity. `--ns`, `--hops 1\|2`, `--as-of`, `--json` |
 | `memors-mcp export --md <dir>` | ro | Markdown files with front matter, an `_index.md` per namespace, and `README.md`, `SUMMARY.md`, `book.toml`, `.gitbook.yaml` at the root (an mdBook/GitBook source). `--ns` |
 | `memors-mcp export --bundle <file> --ns <name>` | ro | One namespace with nothing lost (history, facts, graph, outline, pages) as a gzip'd JSON Lines file, mode `0600`. See [Exporting](../operations/export.md#a-namespace-bundle) |
-| `memors-mcp import <file>` | rw | Load a bundle written by `export --bundle`. Refuses a namespace that exists. `--as <name>`, `--merge`, `--embed=false` |
+| `memors-mcp import <file>` | rw | Load a bundle written by `export --bundle`. Refuses a namespace that exists. `--as <name>`, `--merge`, `--keep-trust` (otherwise `curated` records are stored as `user`), `--embed=false` |
 | `memors-mcp export --index` | ro | A compact index for `AGENTS.md` and `CLAUDE.md`. `--ns`, `--library name[@version]`, `--max-bytes` (8192) |
 
 ## Graph and compaction

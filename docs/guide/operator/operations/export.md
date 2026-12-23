@@ -110,7 +110,13 @@ numbers and rewrites the `memo://chunk/<n>` addresses in pages, facts and docume
 |---|---|
 | `--as <name>` | Import under another name. If the records are already in this knowledge base (a copy of a namespace beside itself), they get new ids and their `memo://` links are rewritten |
 | `--merge` | Add what is missing to the namespace that exists. Records already there are kept as they are, and the command reports how many it kept |
+| `--keep-trust` | Keep the bundle's `curated` trust. Without it, records the bundle marks `curated` are stored as `user`: a bundle is a file anyone can write, so it cannot vouch for itself. Use it only for a bundle you made |
 | `--embed=false` | Queue the vectors instead of making them now. Search by meaning finds the imported passages after `memors-mcp backfill`, or after the next `serve` |
+
+A bundle only ever writes its own namespace. A record that points at a record the bundle does
+not hold, such as one in another namespace, loses that link or is left out, and the command
+says how many links it left out. A `--merge` that meets one of the bundle's records in another
+namespace is refused.
 
 The import runs in one transaction: a file that is cut off, corrupt or not a bundle changes
 nothing. A bundle written by a newer memors-mcp is refused with a request to upgrade. An older
